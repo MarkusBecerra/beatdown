@@ -44,7 +44,7 @@ bool parse_mp3(const fs::path& file, Mp3Info& out, string& error) {
     const auto* raw_data = reinterpret_cast<const unsigned char*>(data.data());
     bool first = true;
     while (pos + 4 <= data.size()) {
-        Frame frame;
+        Frame frame{};
         if (!parse_header(raw_data + pos, frame) || pos + frame.length > data.size()) break;
         if (first) {
             out.sample_rate = frame.sample_rate;

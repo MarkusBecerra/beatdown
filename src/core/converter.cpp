@@ -59,7 +59,10 @@ FileResult convert_one(const Job& job, const Options& options, const atomic<bool
     if (fs_error) return done(Outcome::Failed, "cannot create " + path_to_utf8(job.output.parent_path()) + ": " + fs_error.message());
 
     fs::path tmp = temp_path_for(job.output);
-    struct Cleanup { const fs::path& path; bool armed = true; ~Cleanup() { if (armed) { error_code ignored_error; fs::remove(path, ignored_error); } } } cleanup{tmp};
+    // Deletes the temp file on every early return. A unique_ptr with a custom deleter is a ready-made
+    // scope guard: it's move-only, and release() disarms it once the file has been renamed into place.
+    struct RemoveFile { void operator()(const fs::path* path) const { error_code ignored_error; fs::remove(*path, ignored_error); } };
+    unique_ptr<const fs::path, RemoveFile> cleanup{&tmp};
 
     Tags tags = resolve_tags(*decoder, options);
     auto encoder = make_encoder(options.encode);
@@ -92,7 +95,7 @@ FileResult convert_one(const Job& job, const Options& options, const atomic<bool
     // Replaces an existing output (--overwrite) atomically on POSIX and with MSVC's std::filesystem.
     fs::rename(tmp, job.output, fs_error);
     if (fs_error) return done(Outcome::Failed, "cannot rename to " + path_to_utf8(job.output) + ": " + fs_error.message());
-    cleanup.armed = false;
+    (void)cleanup.release();
     result.output_bytes = static_cast<int64_t>(fs::file_size(job.output, fs_error));
     return done(Outcome::Converted);
 }

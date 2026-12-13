@@ -8,7 +8,7 @@ Both build exactly the way a developer does locally (`cmake --preset …`, then 
 
 **When:** on a push to any branch, and on pull requests. A branch with an open PR is therefore built twice per push, once for each event. The project's rulings log lists this as a known, deferred inefficiency.
 
-**What:** one job, run as a matrix on `ubuntu-22.04`, `macos-latest` (Apple Silicon) and `windows-latest`. Each leg:
+**What:** a `build` job, run as a matrix on `ubuntu-22.04`, `macos-latest` (Apple Silicon) and `windows-latest`. Each leg:
 
 1. Checks out the repository *with submodules*, because vcpkg is a submodule.
 2. Restores the vcpkg binary cache (explained below).
@@ -19,6 +19,16 @@ Both build exactly the way a developer does locally (`cmake --preset …`, then 
 4. Bootstraps vcpkg, configures (`cmake --preset default`) and builds.
 5. Runs the whole test suite (`ctest --preset default`, which prints output only for failing tests).
 6. Uploads the built executable as an artifact named `beatdown-<os>`, handy for trying a branch's binary without building it.
+
+**Sanitizers and clang-tidy.** Three more jobs run on `ubuntu-24.04` with Clang:
+
+- **ASan + UBSan** builds the `asan` preset and runs the whole suite. AddressSanitizer catches out-of-bounds reads and writes, use-after-free, use-after-return and leaks. UndefinedBehaviorSanitizer catches signed overflow, bad shifts, misaligned pointers, invalid enum and bool values, and similar. The build uses `-fno-sanitize-recover`, so the first UB finding fails the test instead of printing a line nobody reads.
+- **TSan** builds the `tsan` preset and runs the whole suite. ThreadSanitizer catches data races, meaning two threads touching the same memory, at least one of them writing, with nothing ordering the two. It uses the `x64-linux-tsan` triplet so that libsndfile is instrumented too (see [`triplets/`](../../triplets/README.md)). The job lowers `vm.mmap_rnd_bits` first, because Clang 18's TSan can't start on the runner's default setting.
+- **clang-tidy** configures the `default` preset, which writes `compile_commands.json`, and runs clang-tidy over `src/` with the checks in [`.clang-tidy`](../../.clang-tidy). Any warning fails the job. That file lists the checks left out and why.
+
+Sanitizers only check code that actually runs, so they are only as good as the tests. They also only see inside code compiled with them. The vcpkg libraries are uninstrumented, apart from libsndfile and mpg123 in the TSan build, so a bug inside FFmpeg won't show up here.
+
+The sanitizer jobs build their dependencies with Clang, so they keep their own vcpkg cache (`vcpkg-Linux-clang-<triplet>-…`). clang-tidy shares the ASan job's.
 
 **The slow part is "Configure".** That's when vcpkg compiles every dependency from source: libsndfile and its codecs, LAME, FFmpeg, CLI11 and Catch2. With a warm cache it takes seconds to a couple of minutes. When the dependency set changes it rebuilds, and FFmpeg alone takes roughly 5 minutes on Linux and macOS, and about 13 on Windows.
 
