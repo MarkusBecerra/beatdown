@@ -1,6 +1,12 @@
 # `docs/`: requirements, measurements and build records
 
-The documents *behind* the code: what beatdown must do and why, the audio measurements that justify its defaults, and the record of how v1 was built. Nothing in here is compiled or read by the program.
+User guides that are too long for the top-level README, plus the documents *behind* the code: what beatdown must do and why, the audio measurements that justify its defaults, and the record of how v1 was built. Nothing in here is compiled or read by the program.
+
+## User guides
+
+- [`usage.md`](usage.md): every option, exit codes, how beatdown handles skips, collisions, disk space and Ctrl-C, format notes, audio quality, and right-click recipes for each OS.
+- [`building.md`](building.md): prerequisites per OS, the build commands, and running the tests.
+- [`licenses.md`](licenses.md): the MIT licence, the statically linked LGPL libraries and how to relink them, and the BSD-style notices.
 
 ## `PRD.md`: product requirements
 
@@ -30,7 +36,7 @@ Two features rest on these numbers:
 - The **"very loud master" callout**, which reports decoded peaks above +1.0 dBFS.
 - The **tolerances in the per-file audio content check**, for example comparing levels after a shared 16 kHz lowpass. Both are described in [`../src/core/README.md`](../src/core/README.md).
 
-The README's "Club-ready?" section summarizes it.
+The "Audio quality" section of [`usage.md`](usage.md) summarizes it.
 
 ## Subdirectories
 

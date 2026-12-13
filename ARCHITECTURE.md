@@ -34,14 +34,14 @@ The detailed versions of this picture, with every decision point and failure pat
 
 | Path | What it is | Read more |
 |---|---|---|
-| `README.md` | User documentation: install, usage, behaviour, licences. | |
+| `README.md` | Short user introduction: what it is, install, basic usage. Detail lives in `docs/`. | |
 | `ARCHITECTURE.md` | This page. | |
 | `src/` | The program: a thin command-line front end over a conversion-engine library. | [`src/README.md`](src/README.md) |
 | `src/cli/` | `main()`: command-line arguments → `Options` → run → exit code. | [`src/cli/README.md`](src/cli/README.md) |
 | `src/core/` | The engine (static library `beatdown_core`): planning, decoding, encoding, verifying, reporting. | [`src/core/README.md`](src/core/README.md) |
 | `src/core/platform/` | The few things that differ between Windows and POSIX. | [`src/core/platform/README.md`](src/core/platform/README.md) |
 | `tests/` | The Catch2 test suite. Every audio fixture is generated at test time. | [`tests/README.md`](tests/README.md) |
-| `docs/` | The requirements (PRD), audio measurements, and records of how v1 was built. | [`docs/README.md`](docs/README.md) |
+| `docs/` | User guides (usage, building, licences), the requirements (PRD), audio measurements, and records of how v1 was built. | [`docs/README.md`](docs/README.md) |
 | `docs/superpowers/plans/` | The v1 implementation plan and its decision log, plus what the labels in code comments mean. | [`docs/superpowers/plans/README.md`](docs/superpowers/plans/README.md) |
 | `external/vcpkg/` | The C/C++ package manager, pinned as a git submodule. | [`external/README.md`](external/README.md) |
 | `triplets/` | macOS build targets for vcpkg (macOS 11 and later). | [`triplets/README.md`](triplets/README.md) |
@@ -84,7 +84,7 @@ The detailed versions of this picture, with every decision point and failure pat
 
 ## Building
 
-The README's Install section has the prerequisites and commands. In short: bootstrap the vcpkg submodule once, then run `cmake --preset default` and `cmake --build --preset default`.
+[`docs/building.md`](docs/building.md) has the prerequisites and commands. In short: bootstrap the vcpkg submodule once, then run `cmake --preset default` and `cmake --build --preset default`.
 
 - **`CMakePresets.json`**:
   - `default` (Release) and `debug` build for the host machine.

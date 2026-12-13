@@ -1,4 +1,4 @@
-> Measurement record behind README.md's "Club-ready?" section. Produced during v1 execution with the binary at commit 168eae7 (before per-file content verification was added; the audio path is unchanged since). The generated test audio, tools and raw result files lived in a temporary session folder and were not kept; the paths under "Method" are historical.
+> Measurement record behind the "Audio quality" section of [usage.md](usage.md). Produced during v1 execution with the binary at commit 168eae7 (before per-file content verification was added; the audio path is unchanged since). The generated test audio, tools and raw result files lived in a temporary session folder and were not kept; the paths under "Method" are historical.
 
 # Are beatdown's conversions club-ready? Measurement report
 
