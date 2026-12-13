@@ -2,6 +2,20 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Changes to how releases are built get a full dry run, without publishing.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - cmake/**
+      - packaging/**
+      - triplets/**
+      - CMakePresets.json
+      - vcpkg.json
+  workflow_dispatch:
+
+env:
+  # beatdown-v0.2.0 for a tag; beatdown-dev for a dry run (a PR or a manual run).
+  NAME: beatdown-${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'dev' }}
 
 jobs:
   linux:
@@ -23,12 +37,24 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ninja-build autoconf automake libtool pkg-config nasm
       - run: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
       - run: cmake --preset default -DBEATDOWN_BUILD_TESTS=OFF && cmake --build --preset default
-      - run: tar -C build/default -czf beatdown-${{ github.ref_name }}-linux-x86_64.tar.gz beatdown
+      - name: Stage the archive
+        run: |
+          cmake --install build/default --prefix "dist/$NAME-linux-x86_64"
+          find dist -type f | sort
+      - name: Check the version
+        run: |
+          actual="$("dist/$NAME-linux-x86_64/beatdown" --version)"
+          echo "$actual"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$actual" != "beatdown ${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match '$actual'. Bump the version in CMakeLists.txt."
+            exit 1
+          fi
+      - run: tar -C dist -czf "$NAME-linux-x86_64.tar.gz" "$NAME-linux-x86_64"
       - uses: actions/upload-artifact@v7
-        with: { name: linux, path: "*.tar.gz" }
+        with: { name: linux, path: "*.tar.gz", if-no-files-found: error }
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-latest   # Apple Silicon
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
     steps:
@@ -47,12 +73,31 @@ jobs:
       - run: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
       - run: cmake --preset macos-arm64 && cmake --build --preset macos-arm64
       - run: cmake --preset macos-x64 && cmake --build --preset macos-x64
-      - run: |
-          lipo -create build/macos-arm64/beatdown build/macos-x64/beatdown -output beatdown
-          lipo -info beatdown
-          tar -czf beatdown-${{ github.ref_name }}-macos-universal.tar.gz beatdown
+      - name: Stage the archive with a universal binary
+        run: |
+          # Both builds install the same notices; take them from the arm64 one,
+          # then replace its executable with the two-architecture merge.
+          stage="dist/$NAME-macos-universal"
+          cmake --install build/macos-arm64 --prefix "$stage"
+          lipo -create build/macos-arm64/beatdown build/macos-x64/beatdown -output "$stage/beatdown"
+          lipo "$stage/beatdown" -verify_arch arm64 x86_64
+          lipo -info "$stage/beatdown"
+          vtool -show-build "$stage/beatdown" | grep -E 'architecture|minos' || true
+          find dist -type f | sort
+      - name: Check the version, on both architectures
+        run: |
+          bin="dist/$NAME-macos-universal/beatdown"
+          arm="$("$bin" --version)"
+          intel="$(arch -x86_64 "$bin" --version)"   # the x86_64 half, under Rosetta
+          echo "arm64: $arm"; echo "x86_64: $intel"
+          [[ "$arm" == "$intel" ]] || { echo "::error::The two halves report different versions"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$arm" != "beatdown ${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match '$arm'. Bump the version in CMakeLists.txt."
+            exit 1
+          fi
+      - run: tar -C dist -czf "$NAME-macos-universal.tar.gz" "$NAME-macos-universal"
       - uses: actions/upload-artifact@v7
-        with: { name: macos, path: "*.tar.gz" }
+        with: { name: macos, path: "*.tar.gz", if-no-files-found: error }
 
   windows:
     runs-on: windows-latest
@@ -73,20 +118,40 @@ jobs:
       - uses: ./.github/actions/msvc-env
       - run: .\external\vcpkg\bootstrap-vcpkg.bat -disableMetrics
       - run: cmake --preset default -DBEATDOWN_BUILD_TESTS=OFF && cmake --build --preset default
-      - run: Compress-Archive -Path build\default\beatdown.exe -DestinationPath beatdown-${{ github.ref_name }}-windows-x64.zip
+      - name: Stage the archive
+        shell: bash
+        run: |
+          cmake --install build/default --prefix "dist/$NAME-windows-x64"
+          find dist -type f | sort
+      - name: Check the version
+        shell: bash
+        run: |
+          actual="$("dist/$NAME-windows-x64/beatdown.exe" --version | tr -d '\r')"
+          echo "$actual"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$actual" != "beatdown ${GITHUB_REF_NAME#v}" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match '$actual'. Bump the version in CMakeLists.txt."
+            exit 1
+          fi
+      - run: Compress-Archive -Path "dist\$env:NAME-windows-x64" -DestinationPath "$env:NAME-windows-x64.zip"
       - uses: actions/upload-artifact@v7
-        with: { name: windows, path: "*.zip" }
+        with: { name: windows, path: "*.zip", if-no-files-found: error }
 
   publish:
     needs: [linux, macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v8
         with: { merge-multiple: true }
+      - run: sha256sum *.tar.gz *.zip | tee SHA256SUMS.txt
+      # A draft: check the files on the release page, then press Publish.
       - uses: softprops/action-gh-release@v3
         with:
+          draft: true
+          fail_on_unmatched_files: true
+          generate_release_notes: true
           files: |
             *.tar.gz
             *.zip
-          generate_release_notes: true
+            SHA256SUMS.txt

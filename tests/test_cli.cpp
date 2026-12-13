@@ -50,7 +50,7 @@ TEST_CASE("cli: --help and --version exit 0") {
     REQUIRE_THAT(help_result.output, ContainsSubstring("--format"));
     auto version_result = run_cli({"--version"}, temp_dir.path / "v.log");
     REQUIRE(version_result.code == 0);
-    REQUIRE_THAT(version_result.output, ContainsSubstring("0.1.0"));
+    REQUIRE_THAT(version_result.output, ContainsSubstring("0.2.0"));
 }
 
 TEST_CASE("cli: bad arguments exit 2") {

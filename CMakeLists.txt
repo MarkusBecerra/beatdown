@@ -5,7 +5,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
   set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(beatdown VERSION 0.1.0 LANGUAGES CXX)
+project(beatdown VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -60,6 +60,12 @@ endif()
 
 add_executable(beatdown src/cli/main.cpp)
 target_link_libraries(beatdown PRIVATE beatdown_core CLI11::CLI11)
+
+# What a release archive contains: `cmake --install build/<preset> --prefix <dir>`.
+install(TARGETS beatdown RUNTIME DESTINATION .)
+install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+include(cmake/ThirdPartyLicenses.cmake)
+beatdown_install_licenses()
 
 option(BEATDOWN_BUILD_TESTS "Build the test suite" ON)
 if(BEATDOWN_BUILD_TESTS)
