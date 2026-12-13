@@ -62,7 +62,7 @@ string overwrites_a_source(const fs::path& output, const unordered_set<platform:
     if (!fs::exists(output, fs_error)) return "";
     optional<platform::FileId> out_id = platform::file_id(output);
     if (!out_id) return "cannot check whether the output is a source file";
-    if (source_ids.count(*out_id)) return "output would overwrite a source file";
+    if (source_ids.contains(*out_id)) return "output would overwrite a source file";
     if (fallback_by_parent.empty()) return "";   // every source's id is in source_ids; no match there
 
     fs::path parent = fs::weakly_canonical(output.parent_path(), fs_error);
@@ -78,7 +78,7 @@ string overwrites_a_source(const fs::path& output, const unordered_set<platform:
 // Pairs an audio input with its output path; anything else is only counted.
 void collect(const fs::path& file, const fs::path& rel_dir, const Options& options, vector<Job>& jobs, int& ignored) {
     string name = path_to_utf8(file.filename());
-    if (name.rfind("._", 0) == 0 || !is_audio_input(file)) { ++ignored; return; }
+    if (name.starts_with("._") || !is_audio_input(file)) { ++ignored; return; }
     Job job;
     job.source = file;
     // R-E: When rel_dir is "." (or empty), use empty path so output is destination / filename
@@ -114,7 +114,7 @@ void decide(vector<Job>& jobs, const Options& options, Plan& plan) {
         string output_key = path_key(job.output);
         if (output_key == path_key(job.source) || (fs::exists(job.output, fs_error) && fs::equivalent(job.source, job.output, fs_error)))
             job.note = "output would be the source file";
-        else if (sources.count(output_key))
+        else if (sources.contains(output_key))
             job.note = "output would overwrite a source file";
         else if (string overwrite_note = overwrites_a_source(job.output, source_ids, fallback_by_parent); !overwrite_note.empty())
             job.note = overwrite_note;

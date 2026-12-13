@@ -20,7 +20,7 @@ template <typename Sample>
 string copy_frames(Decoder& in, SNDFILE* sndfile, const atomic<bool>& cancel) {
     const int64_t kFrames = 4096;
     vector<Sample> buffer(static_cast<size_t>(kFrames) * in.info().channels);
-    int64_t frames_read;
+    int64_t frames_read = 0;
     while ((frames_read = read_frames(in, buffer.data(), kFrames)) > 0) {
         if (cancel.load()) return "cancelled";
         if (write_frames(sndfile, buffer.data(), frames_read) != frames_read) return string("FLAC write failed: ") + sf_strerror(sndfile);
@@ -39,7 +39,7 @@ string FlacEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
     info.format = SF_FORMAT_FLAC | subtype;
     if (!sf_format_check(&info)) return "libsndfile cannot write FLAC with " + to_string(source_info.channels) + " channels at " + to_string(source_info.bits) + " bits";
 
-    SNDFILE* sndfile;
+    SNDFILE* sndfile = nullptr;
     string open_err;
     {
         // Task 18 fix round 2: shares Decoder::open()'s lock (see sf_open_mutex()'s doc comment
@@ -51,7 +51,7 @@ string FlacEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
         if (!sndfile) open_err = sf_strerror(nullptr);
     }
     if (!sndfile) return "cannot create FLAC: " + open_err;
-    struct Close { SNDFILE* handle; ~Close() { if (handle) sf_close(handle); } } closer{sndfile};
+    UniqueSndfile closer{sndfile};
 
     double level = 1.0;  // libsndfile maps 1.0 to FLAC compression level 8
     sf_command(sndfile, SFC_SET_COMPRESSION_LEVEL, &level, sizeof(level));
@@ -72,8 +72,7 @@ string FlacEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
 
     string copy_error = source_info.is_float ? copy_frames<float>(in, sndfile, cancel) : copy_frames<int32_t>(in, sndfile, cancel);
     if (!copy_error.empty()) return copy_error;
-    closer.handle = nullptr;
-    if (int rc = sf_close(sndfile); rc != 0) return string("FLAC finalize failed: ") + sf_error_number(rc);
+    if (int rc = sf_close(closer.release()); rc != 0) return string("FLAC finalize failed: ") + sf_error_number(rc);
     return "";
 }
 

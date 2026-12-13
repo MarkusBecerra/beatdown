@@ -13,8 +13,8 @@ constexpr uint32_t kReplacement = 0xFFFD;
 // overlong form, a UTF-16 surrogate (U+D800–U+DFFF) or a code point beyond U+10FFFF.
 size_t decode_utf8(string_view text, size_t start, uint32_t& code_point) {
     unsigned char lead_byte = static_cast<unsigned char>(text[start]);
-    size_t length;
-    uint32_t min_code_point;
+    size_t length = 0;
+    uint32_t min_code_point = 0;
     if (lead_byte < 0x80) { code_point = lead_byte; return 1; }
     if (lead_byte >= 0xC2 && lead_byte <= 0xDF) { length = 2; code_point = lead_byte & 0x1F; min_code_point = 0x80; }
     else if (lead_byte >= 0xE0 && lead_byte <= 0xEF) { length = 3; code_point = lead_byte & 0x0F; min_code_point = 0x800; }
@@ -64,7 +64,7 @@ u16string utf8_to_utf16(string_view text) {
     out.reserve(text.size());
     size_t index = 0;
     while (index < text.size()) {
-        uint32_t code_point;
+        uint32_t code_point = 0;
         size_t length = decode_utf8(text, index, code_point);
         if (length == 0) { code_point = kReplacement; length = 1; }   // one bad byte, one U+FFFD; resync on the next byte
         index += length;
@@ -117,7 +117,7 @@ string sanitize_utf8(string_view text) {
     out.reserve(text.size());
     size_t index = 0;
     while (index < text.size()) {
-        uint32_t code_point;
+        uint32_t code_point = 0;
         size_t length = decode_utf8(text, index, code_point);
         if (length == 0) return cp1252_to_utf8(text);
         // U+FFFE/U+FFFF are valid code points (decode_utf8 accepts them) but libFLAC's

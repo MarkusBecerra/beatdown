@@ -32,6 +32,11 @@ struct AudioInfo {
 // FlacEncoder's write-mode open) keeps that global state consistent.
 mutex& sf_open_mutex();
 
+// Owns an open SNDFILE and closes it when it goes out of scope. Code that needs sf_close's
+// return value (a write being finalized) calls release() and closes the handle itself.
+struct SndfileCloser { void operator()(SNDFILE* sndfile) const { sf_close(sndfile); } };
+using UniqueSndfile = unique_ptr<SNDFILE, SndfileCloser>;
+
 // A source file being decoded. Two backends sit behind this interface (PRD Q16): libsndfile for
 // WAV/AIFF/FLAC (and the MP3s that are refused), and FFmpeg's libraries for M4A (AAC or ALAC in
 // an MP4 container). Callers only ever see this class.

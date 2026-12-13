@@ -17,6 +17,19 @@ else()
   add_compile_options(-Wall -Wextra)
 endif()
 
+# Sanitizer builds (Clang or GCC): e.g. -DBEATDOWN_SANITIZE=address,undefined or =thread.
+# Only our own code is instrumented; the vcpkg libraries are linked as they are.
+set(BEATDOWN_SANITIZE "" CACHE STRING "Comma-separated -fsanitize= list (empty: none)")
+if(BEATDOWN_SANITIZE)
+  if(MSVC)
+    message(FATAL_ERROR "BEATDOWN_SANITIZE is only wired up for Clang and GCC")
+  endif()
+  # -fno-sanitize-recover makes UBSan abort on the first finding, so ctest sees a failure
+  # instead of a log line nobody reads.
+  add_compile_options(-fsanitize=${BEATDOWN_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer -g)
+  add_link_options(-fsanitize=${BEATDOWN_SANITIZE})
+endif()
+
 find_package(SndFile CONFIG REQUIRED)
 find_package(mp3lame CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)

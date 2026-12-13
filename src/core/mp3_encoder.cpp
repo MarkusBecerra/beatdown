@@ -13,7 +13,7 @@ int mp3_output_rate(int source_rate) {
 }
 
 namespace {
-void quiet_log(const char*, va_list) {}
+void quiet_log(const char* /*format*/, va_list /*args*/) {}
 
 // All text goes through UTF-16 so non-ASCII survives; LAME's *_utf16 setters require a leading
 // byte-order mark, built numerically here so no editor can silently strip it. Sanitizing again
@@ -30,10 +30,7 @@ void set_text(lame_global_flags* lame, const char* id, const optional<string>& v
     id3tag_set_textinfo_utf16(lame, id, reinterpret_cast<const unsigned short*>(units.c_str()));
 }
 
-struct LameGuard {
-    lame_global_flags* handle;
-    ~LameGuard() { if (handle) lame_close(handle); }
-};
+struct LameCloser { void operator()(lame_global_flags* lame) const { lame_close(lame); } };
 }  // namespace
 
 string LameEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
@@ -41,8 +38,8 @@ string LameEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
     const AudioInfo& source_info = in.info();
     if (source_info.channels > 2) return "MP3 supports mono or stereo only; source has " + to_string(source_info.channels) + " channels";
 
-    LameGuard guard{lame_init()};
-    lame_global_flags* lame = guard.handle;
+    unique_ptr<lame_global_flags, LameCloser> guard{lame_init()};
+    lame_global_flags* lame = guard.get();
     if (!lame) return "lame_init failed";
     lame_set_errorf(lame, quiet_log);
     lame_set_debugf(lame, quiet_log);
@@ -107,7 +104,7 @@ string LameEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
     // on the input count alone left the buffer undersized for low sample-rate sources.
     const int64_t kOutFramesPerCall = static_cast<int64_t>(kFrames) * out_rate / source_info.sample_rate + 1;
     vector<unsigned char> mp3(static_cast<size_t>(1.25 * kOutFramesPerCall + 7200));
-    int64_t frames_read;
+    int64_t frames_read = 0;
     while ((frames_read = in.read_float(pcm.data(), kFrames)) > 0) {
         if (cancel.load()) return "cancelled";
         int written = source_info.channels == 2

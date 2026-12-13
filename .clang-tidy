@@ -1,0 +1,56 @@
+# clang-tidy profile for beatdown. CI runs it over src/ and fails on any warning.
+#
+# The aim is bugs and C++20 idioms, not house style: nothing here cares about
+# braces, magic numbers, identifier length or trailing return types. If a check
+# turns out to be noise, drop it here with a one-line reason rather than
+# sprinkling NOLINT. Reserve NOLINT for a specific line that is correct and
+# says why in the same comment.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  concurrency-*,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  cppcoreguidelines-special-member-functions,
+  misc-*,
+  -misc-const-correctness,
+  -misc-include-cleaner,
+  -misc-non-private-member-variables-in-classes,
+  -misc-no-recursion,
+  -misc-use-anonymous-namespace,
+  modernize-deprecated-headers,
+  modernize-loop-convert,
+  modernize-use-starts-ends-with,
+  modernize-use-std-numbers,
+  performance-*,
+  -performance-enum-size,
+  readability-container-contains,
+  readability-named-parameter
+
+# bugprone-easily-swappable-parameters: fires on every (int, int) signature;
+#   the fix is strong types, which is a bigger change than a lint should force.
+# bugprone-narrowing-conversions: int64 frame counts to double are deliberate
+#   all over the DSP code and lose nothing at audio file sizes.
+# misc-const-correctness: ~100 hits of "this local could be const". Fine
+#   advice, but a lot of churn for little safety in short functions.
+# misc-include-cleaner: core/std_names.hpp is an intentional umbrella header.
+# misc-use-anonymous-namespace: `static` for file-local functions is fine.
+# performance-enum-size: shrinking a three-value enum to uint8_t saves nothing here.
+# cert-err33-c (not enabled): it flags every snprintf into a fixed buffer. The real
+#   fix is std::format, but Apple's libc++ won't format a double for a macOS 11
+#   deployment target, so that waits until the minimum macOS moves up.
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/src/.*'
+CheckOptions:
+  # A class that deletes its copy operations gets no implicit moves either, which
+  # is what Decoder wants; don't make it spell out the deleted moves as well.
+  - key: cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted
+    value: true
+  - key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor
+    value: true
+  # `(void)f();` is how the code says "this result is deliberately unused".
+  - key: bugprone-unused-return-value.AllowCastToVoid
+    value: true

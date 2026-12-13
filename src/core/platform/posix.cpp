@@ -1,5 +1,5 @@
 #include "core/platform/platform.hpp"
-#include <signal.h>
+#include <signal.h>  // NOLINT(modernize-deprecated-headers): sigaction is POSIX, and only <signal.h> promises it
 #include <sys/stat.h>
 
 namespace beatdown::platform {
