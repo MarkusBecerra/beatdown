@@ -45,6 +45,8 @@ The detailed versions of this picture, with every decision point and failure pat
 | `docs/superpowers/plans/` | The v1 implementation plan and its decision log, plus what the labels in code comments mean. | [`docs/superpowers/plans/README.md`](docs/superpowers/plans/README.md) |
 | `external/vcpkg/` | The C/C++ package manager, pinned as a git submodule. | [`external/README.md`](external/README.md) |
 | `triplets/` | macOS build targets for vcpkg (macOS 11 and later). | [`triplets/README.md`](triplets/README.md) |
+| `cmake/` | `ThirdPartyLicenses.cmake`: which bundled libraries' licences go into a release archive. | |
+| `packaging/` | The template for `THIRD-PARTY-NOTICES.txt`, shipped next to the release binary. | |
 | `.github/workflows/` | CI on three OSes for every push; release binaries for every `v*` tag. | [`.github/workflows/README.md`](.github/workflows/README.md) |
 | `.github/actions/` | An in-repo action that sets up the MSVC compiler in Windows jobs. | [`.github/actions/README.md`](.github/actions/README.md) |
 | `CMakeLists.txt` | The build definition (below). | |
@@ -98,14 +100,15 @@ The README's Install section has the prerequisites and commands. In short: boots
   It also:
   - selects the fully static `x64-windows-static` triplet and static C runtime on Windows;
   - turns on compiler warnings (`-Wall -Wextra`, `/W4`);
-  - passes the project version to the code.
+  - passes the project version to the code;
+  - says what `cmake --install` puts in a release archive: the executable, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and each bundled library's licence under `licenses/`.
 - **The first configure is slow.** vcpkg builds every library from source, and FFmpeg takes the most time. Later configures reuse the built packages.
 
 ## Testing and CI
 
 - **Tests:** `ctest --preset default` runs the whole suite. Tests use real libraries on generated audio. [`tests/README.md`](tests/README.md) maps each test file to what it covers.
 - **CI:** every push is built and tested on macOS, Windows and Linux.
-- **Releases:** pushing a `v*` tag builds the three release binaries and publishes a GitHub release. See [`.github/workflows/README.md`](.github/workflows/README.md).
+- **Releases:** pushing a `v*` tag builds the three release archives and creates a draft GitHub release to check and publish. See [`.github/workflows/README.md`](.github/workflows/README.md).
 
 ## Where decisions are written down
 

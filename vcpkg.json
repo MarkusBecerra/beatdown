@@ -1,6 +1,6 @@
 {
   "name": "beatdown",
-  "version-string": "0.1.0",
+  "version-string": "0.2.0",
   "description": "Local batch converter: WAV/AIFF/FLAC/M4A -> 320 kbps MP3 or FLAC for rekordbox",
   "license": "MIT",
   "dependencies": [

@@ -29,7 +29,9 @@ Both build exactly the way a developer does locally (`cmake --preset …`, then 
 
 ## `release.yml`: from a tag to a GitHub release
 
-**When:** on pushing a tag that starts with `v`, for example `v0.2.0`.
+**When:**
+- On pushing a tag that starts with `v`, for example `v0.2.0`. This is the only run that publishes anything.
+- As a dry run, on pull requests that touch the release recipe (this file, `cmake/`, `packaging/`, `triplets/`, `CMakePresets.json` or `vcpkg.json`), and by hand from the Actions tab. A dry run builds and checks all three archives, names them `beatdown-dev-…`, and stops before the publish job.
 
 ```mermaid
 flowchart LR
@@ -37,13 +39,16 @@ flowchart LR
     linux["linux job<br/>ubuntu-22.04<br/>build, tests off"] -->|beatdown-TAG-linux-x86_64.tar.gz| publish
     macos["macos job<br/>build arm64, then x64<br/>lipo into one universal binary"] -->|beatdown-TAG-macos-universal.tar.gz| publish
     windows["windows job<br/>MSVC env, static CRT"] -->|beatdown-TAG-windows-x64.zip| publish
-    publish["publish job<br/>collects the three archives,<br/>creates the GitHub release<br/>with generated notes"]
+    publish["publish job<br/>checksums the three archives,<br/>creates a draft GitHub release<br/>with generated notes"]
 ```
 
-- **Linux:** builds with the `default` preset, with tests switched off (`-DBEATDOWN_BUILD_TESTS=OFF`), and packs the executable into a `.tar.gz`.
-- **macOS:** builds twice, with the `macos-arm64` and then the `macos-x64` preset. Each uses its own vcpkg triplet from [`triplets/`](../../triplets/README.md) and targets macOS 11 or later. `lipo` then merges the two into one *universal* executable. The x64 half cross-compiles FFmpeg's x86-64 assembly, which is why this job installs `nasm` and the CI macOS leg doesn't.
+**What's in an archive:** one folder, `beatdown-<tag>-<os>/`, holding the executable, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder with the licence of every library linked into the binary. Each job gets these from `cmake --install`, so the list of files lives in `CMakeLists.txt` and [`cmake/ThirdPartyLicenses.cmake`](../../cmake/ThirdPartyLicenses.cmake), not here. That module fails the build if a bundled library's licence is missing, and warns about any library vcpkg installed that it hasn't been told about.
+
+- **Linux:** builds with the `default` preset, with tests switched off (`-DBEATDOWN_BUILD_TESTS=OFF`), and packs the archive as a `.tar.gz`.
+- **macOS:** builds twice, with the `macos-arm64` and then the `macos-x64` preset. Each uses its own vcpkg triplet from [`triplets/`](../../triplets/README.md) and targets macOS 11 or later. `lipo` then merges the two into one *universal* executable, and checks that both architectures made it in. The x64 half cross-compiles FFmpeg's x86-64 assembly, which is why this job installs `nasm` and the CI macOS leg doesn't.
 - **Windows:** same as Linux, zipped. The vcpkg triplet is `x64-windows-static`, selected in the top-level `CMakeLists.txt`. It links all libraries and the C runtime statically, so the `.exe` runs on a machine with nothing installed.
-- **Publish:** waits for all three, downloads their archives, and creates the GitHub release with automatically generated notes. It's the only job that needs write permission to the repository.
+- **Every job runs the binary it built** with `--version`. On a tag, the job fails if the output isn't `beatdown <tag without the v>`, which catches a tag pushed before the version bump. On macOS both halves run: the x86_64 one under Rosetta.
+- **Publish:** runs only for a tag. It waits for all three jobs, writes `SHA256SUMS.txt`, and creates a *draft* release with automatically generated notes. Nothing is public until someone opens the draft on the Releases page and presses Publish. It's the only job that needs write permission to the repository.
 
 **Worth knowing:**
 - The release workflow does *not* run the tests. It relies on CI having passed for the same commit, another item on the deferred list.
