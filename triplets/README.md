@@ -18,7 +18,7 @@ Both build every library **statically**, so its code ends up inside the `beatdow
 - The `macos-arm64` and `macos-x64` presets in `CMakePresets.json` each select one of these triplets. The release workflow builds both and merges them with `lipo` into a single *universal* executable that runs natively on either kind of Mac.
 - The everyday `default` preset on a Mac picks the triplet for the machine's own architecture; on Apple Silicon that's this folder's `arm64-osx`.
 - **Other OSes don't use this folder:**
-  - Linux uses vcpkg's standard `x64-linux` triplet, which already links libraries statically.
+  - Linux uses vcpkg's standard `x64-linux` or `arm64-linux` triplet, which already links libraries statically.
   - Windows uses `x64-windows-static`, which also links the C runtime statically. The top-level `CMakeLists.txt` selects it before `project()`.
 
 Up: [repository overview](../ARCHITECTURE.md)

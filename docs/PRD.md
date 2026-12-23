@@ -257,7 +257,7 @@ All sixteen were decided in review; each entry records the decision and what it 
   *Decided in review: GitHub Releases with a binary per platform, built by CI, from v1.* Package managers (Homebrew tap, winget, AUR) once it's stable.
 
 - **Q13. Which platforms exactly?**
-  *Decided in review: macOS universal (arm64 + x86_64), Windows 10/11 x64, Linux x86_64 (glibc, Ubuntu 22.04 or newer).* Linux arm64 if it's free in CI. Windows arm64 and 32-bit anything are out.
+  *Decided in review: macOS universal (arm64 + x86_64), Windows 10/11 x64, Linux x86_64 (glibc, Ubuntu 22.04 or newer).* Linux arm64 too, since GitHub's arm64 runners are free for public repositories. Windows arm64 and 32-bit anything are out.
 
 - **Q14. Do you have a Windows or Linux machine to test on, or is CI the only place those builds run?**
   *Decided in review: real machines for all three.* So CI proves the build and the test suite, and the release binaries get run by hand on each OS before v1 is called done — including the rekordbox import check on Windows (criterion 1) and a run against the actual library drive on each (R25). Criterion 7 is worded accordingly.
