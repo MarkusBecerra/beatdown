@@ -39,7 +39,7 @@ jobs:
       - run: cmake --preset default -DBEATDOWN_BUILD_TESTS=OFF && cmake --build --preset default
       - name: Stage the archive
         run: |
-          cmake --install build/default --prefix "dist/$NAME-linux-x86_64"
+          cmake --install build/default --strip --prefix "dist/$NAME-linux-x86_64"
           find dist -type f | sort
       - name: Check the version
         run: |
