@@ -15,6 +15,7 @@ struct AudioInfo {
     int format = 0;        // raw libsndfile format word; 0 for an M4A source
     int bits = 0;          // 8/16/24/32
     bool is_float = false;
+    string ffmpeg_decoder;   // the FFmpeg decoder reading an M4A source ("aac" or "alac"); empty for libsndfile
     double seconds() const { return sample_rate ? double(frames) / sample_rate : 0.0; }
     int64_t pcm_bytes() const { return frames * channels * (bits / 8); }
     // Task 18 fix round 2: a source already coded as MPEG (MP3) -- re-encoding lossy audio is

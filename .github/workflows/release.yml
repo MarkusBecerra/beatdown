@@ -19,7 +19,13 @@ env:
 
 jobs:
   linux:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, os: ubuntu-22.04 }
+          - { arch: arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
     steps:
@@ -31,27 +37,27 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .vcpkg-cache
-          key: vcpkg-${{ runner.os }}-default-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-default-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-default-
+            vcpkg-${{ runner.os }}-${{ runner.arch }}-default-
       - run: sudo apt-get update && sudo apt-get install -y ninja-build autoconf automake libtool pkg-config nasm
       - run: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
       - run: cmake --preset default -DBEATDOWN_BUILD_TESTS=OFF && cmake --build --preset default
       - name: Stage the archive
         run: |
-          cmake --install build/default --prefix "dist/$NAME-linux-x86_64"
+          cmake --install build/default --strip --prefix "dist/$NAME-linux-${{ matrix.arch }}"
           find dist -type f | sort
       - name: Check the version
         run: |
-          actual="$("dist/$NAME-linux-x86_64/beatdown" --version)"
+          actual="$("dist/$NAME-linux-${{ matrix.arch }}/beatdown" --version)"
           echo "$actual"
           if [[ "$GITHUB_REF" == refs/tags/v* && "$actual" != "beatdown ${GITHUB_REF_NAME#v}" ]]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match '$actual'. Bump the version in CMakeLists.txt."
             exit 1
           fi
-      - run: tar -C dist -czf "$NAME-linux-x86_64.tar.gz" "$NAME-linux-x86_64"
+      - run: tar -C dist -czf "$NAME-linux-${{ matrix.arch }}.tar.gz" "$NAME-linux-${{ matrix.arch }}"
       - uses: actions/upload-artifact@v7
-        with: { name: linux, path: "*.tar.gz", if-no-files-found: error }
+        with: { name: "linux-${{ matrix.arch }}", path: "*.tar.gz", if-no-files-found: error }
 
   macos:
     runs-on: macos-latest   # Apple Silicon
@@ -66,9 +72,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .vcpkg-cache
-          key: vcpkg-${{ runner.os }}-macos-universal-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-macos-universal-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-macos-universal-
+            vcpkg-${{ runner.os }}-${{ runner.arch }}-macos-universal-
       - run: brew install ninja pkg-config automake autoconf libtool nasm
       - run: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
       - run: cmake --preset macos-arm64 && cmake --build --preset macos-arm64
@@ -112,9 +118,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .vcpkg-cache
-          key: vcpkg-${{ runner.os }}-default-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-default-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-default-
+            vcpkg-${{ runner.os }}-${{ runner.arch }}-default-
       - uses: ./.github/actions/msvc-env
       - run: .\external\vcpkg\bootstrap-vcpkg.bat -disableMetrics
       - run: cmake --preset default -DBEATDOWN_BUILD_TESTS=OFF && cmake --build --preset default

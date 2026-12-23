@@ -111,6 +111,7 @@ TEST_CASE("Decoder reads ALAC M4A bit-exactly at 16 and 24 bits") {
     auto decoder = Decoder::open(file, error_message);
     INFO(error_message);
     REQUIRE(decoder);
+    REQUIRE(decoder->info().ffmpeg_decoder == "alac");
     REQUIRE(decoder->info().channels == 2);
     REQUIRE(decoder->info().sample_rate == 44100);
     REQUIRE(decoder->info().bits == (subtype == SF_FORMAT_PCM_16 ? 16 : 24));
@@ -153,6 +154,8 @@ TEST_CASE("Decoder reads AAC M4A at its level and length") {
     auto decoder = Decoder::open(make_m4a(temp_dir.path / "a.m4a", M4aCodec::Aac, spec), error_message);
     INFO(error_message);
     REQUIRE(decoder);
+    // FFmpeg's own decoder on every OS, never Apple's ("aac_at"), so the same file converts the same way.
+    REQUIRE(decoder->info().ffmpeg_decoder == "aac");
     REQUIRE(decoder->info().sample_rate == rate);
     REQUIRE(decoder->info().channels == channels);
     REQUIRE(decoder->info().is_float);

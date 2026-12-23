@@ -1,6 +1,6 @@
 # `.github/workflows/`: CI and releases
 
-Two GitHub Actions workflows. One builds and tests every push on all three operating systems. The other turns a version tag into downloadable release binaries.
+Two GitHub Actions workflows. One builds and tests every push on Linux (x86_64 and arm64), macOS and Windows. The other turns a version tag into downloadable release binaries.
 
 Both build exactly the way a developer does locally (`cmake --preset …`, then `cmake --build --preset …`), through the vcpkg submodule in [`external/`](../../external/README.md). There is no separate CI-only build recipe.
 
@@ -8,7 +8,7 @@ Both build exactly the way a developer does locally (`cmake --preset …`, then 
 
 **When:** on a push to any branch, and on pull requests. A branch with an open PR is therefore built twice per push, once for each event. The project's rulings log lists this as a known, deferred inefficiency.
 
-**What:** one job, run as a matrix on `ubuntu-22.04`, `macos-latest` (Apple Silicon) and `windows-latest`. Each leg:
+**What:** one job, run as a matrix on `ubuntu-22.04`, `ubuntu-22.04-arm`, `macos-latest` (Apple Silicon) and `windows-latest`. Each leg:
 
 1. Checks out the repository *with submodules*, because vcpkg is a submodule.
 2. Restores the vcpkg binary cache (explained below).
@@ -24,35 +24,35 @@ Both build exactly the way a developer does locally (`cmake --preset …`, then 
 
 **The cache:**
 - vcpkg writes each finished package as a zip into `.vcpkg-cache/`, the directory named by `VCPKG_DEFAULT_BINARY_CACHE`. `actions/cache` saves and restores that directory.
-- The cache key is the OS plus a hash of `vcpkg.json`. `vcpkg.json` also pins the vcpkg baseline, so any change of dependencies or versions produces a new key.
+- The cache key is the OS and CPU architecture plus a hash of `vcpkg.json`. `vcpkg.json` also pins the vcpkg baseline, so any change of dependencies or versions produces a new key.
 - If the exact key misses, the `restore-keys` prefix restores the newest older cache anyway. vcpkg then reuses every package whose inputs didn't change and rebuilds only the rest.
 
 ## `release.yml`: from a tag to a GitHub release
 
 **When:**
 - On pushing a tag that starts with `v`, for example `v0.2.0`. This is the only run that publishes anything.
-- As a dry run, on pull requests that touch the release recipe (this file, `cmake/`, `packaging/`, `triplets/`, `CMakePresets.json` or `vcpkg.json`), and by hand from the Actions tab. A dry run builds and checks all three archives, names them `beatdown-dev-…`, and stops before the publish job.
+- As a dry run, on pull requests that touch the release recipe (this file, `cmake/`, `packaging/`, `triplets/`, `CMakePresets.json` or `vcpkg.json`), and by hand from the Actions tab. A dry run builds and checks all four archives, names them `beatdown-dev-…`, and stops before the publish job.
 
 ```mermaid
 flowchart LR
     tag["push a tag v*"] --> linux & macos & windows
-    linux["linux job<br/>ubuntu-22.04<br/>build, tests off"] -->|beatdown-TAG-linux-x86_64.tar.gz| publish
+    linux["linux job, x86_64 and arm64<br/>ubuntu-22.04 and -arm<br/>build, tests off"] -->|beatdown-TAG-linux-ARCH.tar.gz| publish
     macos["macos job<br/>build arm64, then x64<br/>lipo into one universal binary"] -->|beatdown-TAG-macos-universal.tar.gz| publish
     windows["windows job<br/>MSVC env, static CRT"] -->|beatdown-TAG-windows-x64.zip| publish
-    publish["publish job<br/>checksums the three archives,<br/>creates a draft GitHub release<br/>with generated notes"]
+    publish["publish job<br/>checksums the four archives,<br/>creates a draft GitHub release<br/>with generated notes"]
 ```
 
 **What's in an archive:** one folder, `beatdown-<tag>-<os>/`, holding the executable, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder with the licence of every library linked into the binary. Each job gets these from `cmake --install`, so the list of files lives in `CMakeLists.txt` and [`cmake/ThirdPartyLicenses.cmake`](../../cmake/ThirdPartyLicenses.cmake), not here. That module fails the build if a bundled library's licence is missing, and warns about any library vcpkg installed that it hasn't been told about.
 
-- **Linux:** builds with the `default` preset, with tests switched off (`-DBEATDOWN_BUILD_TESTS=OFF`), and packs the archive as a `.tar.gz`.
+- **Linux:** runs once per architecture, x86_64 and arm64, each on a runner of its own kind. It builds with the `default` preset, with tests switched off (`-DBEATDOWN_BUILD_TESTS=OFF`), strips symbols and debug information from the executable (`cmake --install --strip`), and packs the archive as a `.tar.gz`.
 - **macOS:** builds twice, with the `macos-arm64` and then the `macos-x64` preset. Each uses its own vcpkg triplet from [`triplets/`](../../triplets/README.md) and targets macOS 11 or later. `lipo` then merges the two into one *universal* executable, and checks that both architectures made it in. The x64 half cross-compiles FFmpeg's x86-64 assembly, which is why this job installs `nasm` and the CI macOS leg doesn't.
-- **Windows:** same as Linux, zipped. The vcpkg triplet is `x64-windows-static`, selected in the top-level `CMakeLists.txt`. It links all libraries and the C runtime statically, so the `.exe` runs on a machine with nothing installed.
+- **Windows:** same as Linux but without the stripping (MSVC keeps debug information in a separate `.pdb`), zipped. The vcpkg triplet is `x64-windows-static`, selected in the top-level `CMakeLists.txt`. It links all libraries and the C runtime statically, so the `.exe` runs on a machine with nothing installed.
 - **Every job runs the binary it built** with `--version`. On a tag, the job fails if the output isn't `beatdown <tag without the v>`, which catches a tag pushed before the version bump. On macOS both halves run: the x86_64 one under Rosetta.
 - **Publish:** runs only for a tag. It waits for all three jobs, writes `SHA256SUMS.txt`, and creates a *draft* release with automatically generated notes. Nothing is public until someone opens the draft on the Releases page and presses Publish. It's the only job that needs write permission to the repository.
 
 **Worth knowing:**
 - The release workflow does *not* run the tests. It relies on CI having passed for the same commit, another item on the deferred list.
-- The Linux and Windows jobs use the same cache key as CI (`vcpkg-<OS>-default-<hash>`), so a release can reuse packages that CI already built. macOS gets a separate `macos-universal` key because it builds two triplets.
+- The Linux and Windows jobs use the same cache key as CI (`vcpkg-<OS>-<arch>-default-<hash>`), so a release can reuse packages that CI already built. macOS gets a separate `macos-universal` key because it builds two triplets.
 
 ## No `.github/README.md`
 
