@@ -26,8 +26,8 @@ beatdown against modified versions:
        cmake --preset default
        cmake --build --preset default
 
-BSD-licensed libraries
-----------------------
+BSD- and MIT-licensed libraries
+-------------------------------
 
 @BEATDOWN_BSD_LINES@
 Their licences require the copyright notices in licenses/ to be distributed

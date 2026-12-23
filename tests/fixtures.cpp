@@ -205,3 +205,59 @@ fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec,
     check(av_write_trailer(output.get()), "write trailer");
     return file;
 }
+
+vector<string> split_fragments(const fs::path& m4a) {
+    av_log_set_level(AV_LOG_QUIET);
+    AVFormatContext* raw_input = nullptr;
+    check(avformat_open_input(&raw_input, beatdown::path_to_utf8(m4a).c_str(), nullptr, nullptr), "open input");
+    auto close_input = [](AVFormatContext* context) { avformat_close_input(&context); };
+    unique_ptr<AVFormatContext, decltype(close_input)> input(raw_input, close_input);
+
+    AVFormatContext* raw_output = nullptr;
+    check(avformat_alloc_output_context2(&raw_output, nullptr, "mp4", nullptr), "output context");
+    auto free_output = [](AVFormatContext* context) { avformat_free_context(context); };
+    unique_ptr<AVFormatContext, decltype(free_output)> output(raw_output, free_output);
+    AVStream* stream = avformat_new_stream(output.get(), nullptr);
+    if (!stream) throw runtime_error("split_fragments: new stream");
+    check(avcodec_parameters_copy(stream->codecpar, input->streams[0]->codecpar), "stream parameters");
+    stream->codecpar->codec_tag = 0;
+    stream->time_base = input->streams[0]->time_base;
+
+    // Everything written since the last call. With frag_custom, FFmpeg ends a piece only when told to.
+    vector<string> pieces;
+    auto take_piece = [&] {
+        uint8_t* bytes = nullptr;
+        const int size = avio_close_dyn_buf(output->pb, &bytes);
+        output->pb = nullptr;
+        if (size > 0) pieces.emplace_back(reinterpret_cast<const char*>(bytes), static_cast<size_t>(size));
+        av_free(bytes);
+    };
+    check(avio_open_dyn_buf(&output->pb), "open buffer");
+    AVDictionary* options = nullptr;
+    av_dict_set(&options, "movflags", "empty_moov+default_base_moof+frag_custom+skip_trailer", 0);
+    const int header_result = avformat_write_header(output.get(), &options);
+    av_dict_free(&options);
+    check(header_result, "write header");
+    take_piece();
+
+    auto free_packet = [](AVPacket* packet) { av_packet_free(&packet); };
+    unique_ptr<AVPacket, decltype(free_packet)> packet(av_packet_alloc(), free_packet);
+    const AVRational from = input->streams[0]->time_base;
+    double piece_end = 1.0;
+    check(avio_open_dyn_buf(&output->pb), "open buffer");
+    while (av_read_frame(input.get(), packet.get()) >= 0) {
+        if (packet->pts * av_q2d(from) >= piece_end) {
+            check(av_write_frame(output.get(), nullptr), "end piece");
+            take_piece();
+            check(avio_open_dyn_buf(&output->pb), "open buffer");
+            piece_end += 1.0;
+        }
+        av_packet_rescale_ts(packet.get(), from, stream->time_base);
+        packet->stream_index = 0;
+        check(av_write_frame(output.get(), packet.get()), "write packet");
+        av_packet_unref(packet.get());
+    }
+    check(av_write_trailer(output.get()), "write trailer");
+    take_piece();
+    return pieces;
+}

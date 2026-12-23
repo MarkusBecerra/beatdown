@@ -24,6 +24,7 @@ set(BEATDOWN_BSD_PORTS
   libogg     "BSD-3-Clause"
   libvorbis  "BSD-3-Clause"
   opus       "BSD-3-Clause"
+  nlohmann-json "MIT"
 )
 # Installed by vcpkg but never linked into the executable.
 set(BEATDOWN_BUILD_ONLY_PORTS catch2 ffmpeg-bin2c pkgconf)
