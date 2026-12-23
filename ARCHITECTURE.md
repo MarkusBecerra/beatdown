@@ -36,6 +36,7 @@ The detailed versions of this picture, with every decision point and failure pat
 |---|---|---|
 | `README.md` | Short user introduction: what it is, install, basic usage. Detail lives in `docs/`. | |
 | `ARCHITECTURE.md` | This page. | |
+| `CLAUDE.md`, `REVIEW.md` | Instructions for Claude Code: how to work here, and what a code review should report. | |
 | `src/` | The program: a thin command-line front end over a conversion-engine library. | [`src/README.md`](src/README.md) |
 | `src/cli/` | `main()`: command-line arguments → `Options` → run → exit code. | [`src/cli/README.md`](src/cli/README.md) |
 | `src/core/` | The engine (static library `beatdown_core`): planning, decoding, encoding, verifying, reporting. | [`src/core/README.md`](src/core/README.md) |
