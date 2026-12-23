@@ -64,6 +64,7 @@ FileResult convert_one(const Job& job, const Options& options, const atomic<bool
     Tags tags = resolve_tags(*decoder, options);
     auto encoder = make_encoder(options.encode);
     string log;
+    if (options.verbose && !decoder->info().ffmpeg_decoder.empty()) log = "decoder: " + decoder->info().ffmpeg_decoder + " (FFmpeg), ";
     string encode_error = encoder->encode(*decoder, tmp, tags, cancel, options.verbose ? &log : nullptr);
     result.verbose_log = log;
     if (encode_error == "cancelled") return done(Outcome::Cancelled);

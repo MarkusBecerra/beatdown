@@ -135,7 +135,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 ### Reading sources
 
 - **`decoder.{hpp,cpp}`**: the `Decoder` interface, `AudioInfo`, and the libsndfile implementation.
-  - **`AudioInfo`** holds channels, sample rate, frame count, bit depth and whether the samples are float.
+  - **`AudioInfo`** holds channels, sample rate, frame count, bit depth, whether the samples are float, and which FFmpeg decoder reads an M4A.
   - **Reading:** a decoder hands out interleaved samples, either as floats (nominally −1…+1) or as 32-bit integers, left-aligned so that a 16-bit sample *x* reads back as *x* × 65536. That is libsndfile's convention, and the M4A decoder copies it so the encoders don't care which one they got.
   - **Choosing a backend:** `Decoder::open()` picks by the file's *content*: files starting with an MP4 `ftyp` box go to FFmpeg, everything else to libsndfile.
   - **`SndfileDecoder`:**
@@ -222,7 +222,7 @@ A file is only renamed into place after passing two checks: its headers, then it
 - **`report.{hpp,cpp}`**: the `Reporter` interface, the `Summary` of a run (counts, sizes, time, failures, exit code) and `ConsoleReporter`.
   - **Per file**, it prints one line: ✓ converted, ✗ failed with the reason, = skipped, → would convert in a dry run.
   - **At the end**, it prints the summary, which always includes a recap of every failure, even under `--quiet`.
-  - `--quiet` keeps only the failures and the summary; `--verbose` adds encoder settings, skip lines and decoded peaks.
+  - `--quiet` keeps only the failures and the summary; `--verbose` adds encoder settings, the M4A decoder in use, skip lines and decoded peaks.
   - Worker threads call `file()` concurrently, so every write takes one output lock.
 
 ### Shared helpers

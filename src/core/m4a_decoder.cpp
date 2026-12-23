@@ -249,6 +249,7 @@ bool M4aDecoder::start(string& error) {
         error = "cannot set up the decoder: " + av_error_text(result);
         return false;
     }
+    info_.ffmpeg_decoder = codec_->codec->name;
     codec_->pkt_timebase = stream->time_base;
     codec_->thread_count = 1;   // files are already decoded in parallel, one per job (--jobs)
     if (int result = avcodec_open2(codec_.get(), decoder, nullptr); result < 0) {
