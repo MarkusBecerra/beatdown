@@ -28,18 +28,19 @@ optional<string> read_sndfile_string(SNDFILE* sndfile, int key) {
     return sanitize_utf8(value);
 }
 
-// WAV, AIFF and FLAC -- and MP3, which libsndfile recognises so the converter can refuse it.
+// WAV, AIFF and FLAC -- and MP3, which the converter refuses unless it came from a link.
 class SndfileDecoder : public Decoder {
 public:
     static unique_ptr<Decoder> open(const fs::path& path, string& error);
     ~SndfileDecoder() override { if (sndfile_) sf_close(sndfile_); }
 
-    int64_t read_float(float* out, int64_t frames) override { return sf_readf_float(sndfile_, out, frames); }
-    int64_t read_int(int32_t* out, int64_t frames) override { return sf_readf_int(sndfile_, out, frames); }
-    bool seek_start() override { return sf_seek(sndfile_, 0, SEEK_SET) == 0; }
+    int64_t read_float(float* out, int64_t frames) override { return count(sf_readf_float(sndfile_, out, frames)); }
+    int64_t read_int(int32_t* out, int64_t frames) override { return count(sf_readf_int(sndfile_, out, frames)); }
+    bool seek_start() override { frames_read_ = 0; return sf_seek(sndfile_, 0, SEEK_SET) == 0; }
 
 private:
     SndfileDecoder() = default;
+    int64_t count(int64_t frames) { frames_read_ += frames; return frames; }
     SNDFILE* sndfile_ = nullptr;
 };
 
@@ -72,6 +73,10 @@ unique_ptr<Decoder> SndfileDecoder::open(const fs::path& path, string& error) {
     decoder->info_.bits = bits_for(info.format);
     int subtype = info.format & SF_FORMAT_SUBMASK;
     decoder->info_.is_float = (subtype == SF_FORMAT_FLOAT || subtype == SF_FORMAT_DOUBLE);
+    if (decoder->info_.is_mpeg() || decoder->info_.is_opus() || decoder->info_.is_vorbis()) {   // these decode to float, whatever bits_for() makes of them
+        decoder->info_.bits = 32;
+        decoder->info_.is_float = true;
+    }
     decoder->tags_.title = read_sndfile_string(sndfile, SF_STR_TITLE);
     decoder->tags_.artist = read_sndfile_string(sndfile, SF_STR_ARTIST);
     decoder->tags_.album = read_sndfile_string(sndfile, SF_STR_ALBUM);
@@ -92,7 +97,7 @@ mutex& sf_open_mutex() {
 }
 
 unique_ptr<Decoder> Decoder::open(const fs::path& path, string& error) {
-    if (looks_like_mp4(path)) return open_m4a(path, error);
+    if (looks_like_mp4(path) || looks_like_webm(path)) return open_m4a(path, error);
     return SndfileDecoder::open(path, error);
 }
 

@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <type_traits>
 #include "core/std_names.hpp"
 #include "core/unicode.hpp"
@@ -27,6 +28,12 @@ bool looks_like_mp4(const fs::path& path) {
     // box size is over a gigabyte.
     uint32_t size = (uint32_t(header[0]) << 24) | (uint32_t(header[1]) << 16) | (uint32_t(header[2]) << 8) | uint32_t(header[3]);
     return size >= 8 && size <= 4096 && memcmp(header + 4, "ftyp", 4) == 0;
+}
+
+bool looks_like_webm(const fs::path& path) {
+    ifstream file(path, ios::binary);
+    char header[4];
+    return file.read(header, sizeof header) && memcmp(header, "\x1A\x45\xDF\xA3", 4) == 0;
 }
 
 namespace {
@@ -108,9 +115,10 @@ optional<string> metadata_string(const AVDictionary* metadata, const char* key) 
 // may or may not have removed and which never comes near this.
 constexpr double kShortfallToleranceSeconds = 0.5;
 
+// Reads MP4 and, for what YouTube serves, WebM.
 class M4aDecoder : public Decoder {
 public:
-    explicit M4aDecoder(const fs::path& path) { path_ = path; }
+    explicit M4aDecoder(const fs::path& path) : webm_(looks_like_webm(path)) { path_ = path; }
 
     // Sets up everything from the file's first byte to its first decoded frame; open_m4a() and
     // seek_start() both go through here, so a rewind is exactly a fresh open.
@@ -137,6 +145,9 @@ private:
     static int read_packet(void* opaque, uint8_t* buffer, int size);
     static int64_t seek(void* opaque, int64_t offset, int whence);
 
+    const bool webm_;
+    string container() const { return webm_ ? "WebM container" : "MP4 container"; }
+
     // Declaration order is teardown order, reversed: each object here is used by the ones
     // declared after it (the format context reads through io_, which reads file_), so each is
     // destroyed only after everything that depends on it.
@@ -152,8 +163,7 @@ private:
     AVSampleFormat sample_format_ = AV_SAMPLE_FMT_NONE;
     int frame_offset_ = 0;          // frames of frame_ already handed out
     int64_t decoded_frames_ = 0;    // every frame the decoder has produced so far
-    int64_t delivered_frames_ = 0;  // every frame read() has handed out so far
-    int64_t declared_frames_ = 0;   // the track's own length, edit list applied; 0 if it doesn't say
+    int64_t declared_frames_ = 0;   // the track's own length, edit list applied; 0 if it doesn't say (a WebM never does)
     string length_mismatch_;        // the latest frame's length disagreed with the container (see next_frame())
     bool mismatch_was_short_ = false;
     bool at_end_ = false;
@@ -192,7 +202,7 @@ bool M4aDecoder::start(string& error) {
     stream_index_ = -1;
     sample_format_ = AV_SAMPLE_FMT_NONE;
     frame_offset_ = 0;
-    decoded_frames_ = delivered_frames_ = declared_frames_ = 0;
+    decoded_frames_ = frames_read_ = declared_frames_ = 0;
     length_mismatch_.clear();
     mismatch_was_short_ = false;
     at_end_ = false;
@@ -221,14 +231,14 @@ bool M4aDecoder::start(string& error) {
     // Refuse any further file the demuxer might ask for (an MP4 can reference external media):
     // this file is the only input, and nothing is ever fetched over a network.
     context->io_open = [](AVFormatContext*, AVIOContext**, const char*, int, AVDictionary**) { return AVERROR(EPERM); };
-    if (int result = avformat_open_input(&context, nullptr, av_find_input_format("mov"), nullptr); result < 0) {
-        error = "cannot read MP4 container: " + av_error_text(result);
+    if (int result = avformat_open_input(&context, nullptr, av_find_input_format(webm_ ? "matroska" : "mov"), nullptr); result < 0) {
+        error = "cannot read " + container() + ": " + av_error_text(result);
         return false;
     }
     format_.reset(context);
 
     stream_index_ = av_find_best_stream(format_.get(), AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
-    if (stream_index_ < 0) { error = "no audio track in MP4 container"; return false; }
+    if (stream_index_ < 0) { error = "no audio track in " + container(); return false; }
     for (unsigned index = 0; index < format_->nb_streams; ++index)
         if (static_cast<int>(index) != stream_index_) format_->streams[index]->discard = AVDISCARD_ALL;   // cover art and the like
     AVStream* stream = format_->streams[stream_index_];
@@ -236,9 +246,10 @@ bool M4aDecoder::start(string& error) {
     // Named decoders, never "whatever FFmpeg prefers for this codec": on macOS FFmpeg can also
     // decode AAC through AudioToolbox, and the same file must convert the same way on every OS.
     AVCodecID codec_id = stream->codecpar->codec_id;
-    const char* decoder_name = codec_id == AV_CODEC_ID_AAC ? "aac" : codec_id == AV_CODEC_ID_ALAC ? "alac" : nullptr;
+    const char* decoder_name = webm_ ? (codec_id == AV_CODEC_ID_OPUS ? "opus" : nullptr)
+                             : codec_id == AV_CODEC_ID_AAC ? "aac" : codec_id == AV_CODEC_ID_ALAC ? "alac" : nullptr;
     if (!decoder_name) {
-        error = string("unsupported audio codec in MP4 container: ") + avcodec_get_name(codec_id) + " (AAC and ALAC are supported)";
+        error = "unsupported audio codec in " + container() + ": " + avcodec_get_name(codec_id) + (webm_ ? " (Opus is supported)" : " (AAC and ALAC are supported)");
         return false;
     }
     const AVCodec* decoder = avcodec_find_decoder_by_name(decoder_name);
@@ -272,7 +283,7 @@ bool M4aDecoder::start(string& error) {
     info_.channels = frame_->ch_layout.nb_channels;
     if (info_.sample_rate < 1 || info_.channels < 1) { error = "no audio channels or sample rate"; return false; }
     switch (av_get_packed_sample_fmt(sample_format_)) {
-        case AV_SAMPLE_FMT_FLT: info_.bits = 32; info_.is_float = true; break;   // AAC: FlacEncoder writes it as 24-bit, like any float source
+        case AV_SAMPLE_FMT_FLT: info_.bits = 32; info_.is_float = true; break;   // AAC and Opus: FlacEncoder writes it as 24-bit, like any float source
         case AV_SAMPLE_FMT_S16: info_.bits = 16; break;
         case AV_SAMPLE_FMT_S32: {
             // ALAC above 16 bits comes left-justified in 32-bit samples; the real width is what the
@@ -285,7 +296,9 @@ bool M4aDecoder::start(string& error) {
             error = string("unsupported decoded sample format: ") + av_get_sample_fmt_name(sample_format_);
             return false;
     }
-    if (stream->duration > 0)
+    // A WebM only gives the whole file's length, to the millisecond at best: good enough to notice
+    // missing audio, but not to cut padding by, so it never becomes declared_frames_.
+    if (!webm_ && stream->duration > 0)
         declared_frames_ = av_rescale_q(stream->duration, stream->time_base, AVRational{1, info_.sample_rate});
     info_.frames = declared_frames_ > 0 ? declared_frames_
                  : format_->duration > 0 ? av_rescale(format_->duration, info_.sample_rate, AV_TIME_BASE) : 0;
@@ -333,7 +346,10 @@ bool M4aDecoder::next_frame() {
             const int64_t expected = frame_->duration > 0
                 ? av_rescale_q(frame_->duration, codec_->pkt_timebase, AVRational{1, frame_->sample_rate})
                 : frame_->nb_samples;
-            if (frame_->nb_samples != expected) {
+            // WebM rounds times to whole milliseconds. An Opus packet's length is a multiple of
+            // 2.5 ms, so any difference below that is rounding, not damage.
+            const int64_t rounding = webm_ ? frame_->sample_rate / 400 - 1 : 0;
+            if (std::abs(frame_->nb_samples - expected) > rounding) {
                 length_mismatch_ = "the audio data is damaged (a packet decoded to " + to_string(frame_->nb_samples) +
                                    " samples where the file says " + to_string(expected) + ")";
                 mismatch_was_short_ = frame_->nb_samples < expected;
@@ -353,12 +369,12 @@ bool M4aDecoder::next_frame() {
             if (result < 0 && result != AVERROR_EOF) return fail("the audio data is damaged", result);
             continue;
         }
-        if (result < 0) return fail("the MP4 container is damaged", result);
+        if (result < 0) return fail("the " + container() + " is damaged", result);
         if (packet_->stream_index == stream_index_ && (packet_->flags & AV_PKT_FLAG_CORRUPT)) {
             // The demuxer could only read part of this packet (the file ends inside it): refuse
             // it rather than hand the decoder half a packet and hope it complains.
             av_packet_unref(packet_.get());
-            read_error_ = "the MP4 container is damaged (an audio packet is cut short)";
+            read_error_ = "the " + container() + " is damaged (an audio packet is cut short)";
             return false;
         }
         if (packet_->stream_index == stream_index_) result = avcodec_send_packet(codec_.get(), packet_.get());
@@ -373,12 +389,12 @@ bool M4aDecoder::next_frame() {
     }
     // Verification re-decodes the source through this same decoder, so audio missing from the
     // file would be missing from both sides of that comparison and never noticed; only the
-    // container's declared length can tell. See kShortfallToleranceSeconds.
+    // container's declared length, still in info_.frames here, can tell. See kShortfallToleranceSeconds.
     const auto tolerance = static_cast<int64_t>(kShortfallToleranceSeconds * info_.sample_rate);
-    if (declared_frames_ > 0 && decoded_frames_ + tolerance < declared_frames_) {
+    if (decoded_frames_ + tolerance < info_.frames) {
         char message[160];
         snprintf(message, sizeof message, "the audio ends early: %.1f s decoded of %.1f s (truncated or damaged file?)",
-                 double(decoded_frames_) / info_.sample_rate, double(declared_frames_) / info_.sample_rate);
+                 double(decoded_frames_) / info_.sample_rate, info_.seconds());
         read_error_ = message;
         return false;
     }
@@ -392,7 +408,8 @@ int64_t M4aDecoder::read(Sample* out, int64_t frames) {
     // length so that decoders can drop the padding again. Not every FFmpeg version does that at
     // the end of the stream (6.1 doesn't; the start is always trimmed), so it's done here: the
     // same file then decodes to the same length whichever FFmpeg beatdown was built with.
-    if (declared_frames_ > 0) frames = std::min(frames, declared_frames_ - delivered_frames_);
+    if (declared_frames_ > 0) frames = std::min(frames, declared_frames_ - frames_read_);
+    if (!read_error_.empty()) return 0;   // frame_ may be one that doesn't fit info_
     if (!frame_) return 0;   // a failed seek_start() closed everything; read_error() says why
     int64_t done = 0;
     while (done < frames) {
@@ -402,7 +419,7 @@ int64_t M4aDecoder::read(Sample* out, int64_t frames) {
         frame_offset_ += take;
         done += take;
     }
-    delivered_frames_ += done;
+    frames_read_ += done;
     return done;
 }
 

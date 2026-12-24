@@ -7,7 +7,8 @@ This is the long version of the README's Usage section: every option, how beatdo
 ```
 beatdown <source> <destination> [options]
 
-  <source>          folder (or single file) of WAV / AIFF / FLAC / M4A files
+  <source>          folder (or single file) of WAV / AIFF / FLAC / M4A files,
+                    or a YouTube or SoundCloud link
   <destination>     folder to write into; its last component is created if missing
 
   --format mp3|flac output format (default: mp3, 320 kbps CBR; flac is lossless)
@@ -18,6 +19,9 @@ beatdown <source> <destination> [options]
   --no-recursive    only the top level of <source>
   --tag-from-name   derive Artist/Title from "Artist - Title" filenames when untagged
   --strip-suffix S  drop trailing text S from the derived Title (repeatable)
+  --yt-dlp PATH     the yt-dlp program that downloads links (default: the one on PATH)
+  --cookies-from-browser NAME
+                    download links signed in as you are in that browser, e.g. firefox
   --dry-run         show the plan, write nothing
   --quiet / --verbose
   --version / --help
@@ -32,8 +36,8 @@ The bitrate and VBR ranges are narrower than LAME allows on purpose. Nobody play
 | Code | Meaning |
 |---|---|
 | 0 | Everything was converted or skipped. |
-| 1 | At least one file failed, or there wasn't enough free space (this includes a `--dry-run` that shows the space would run out). |
-| 2 | Bad arguments, or the destination's parent folder doesn't exist. |
+| 1 | At least one file failed, a link couldn't be downloaded, or there wasn't enough free space (this includes a `--dry-run` that shows the space would run out). |
+| 2 | Bad arguments, an unsupported link, yt-dlp isn't installed, or the destination's parent folder doesn't exist. |
 | 130 | Interrupted with Ctrl-C. |
 
 However quiet the run, the summary at the end lists every failed file and the reason, so you don't have to scroll back through a long batch to find the few that went wrong.
@@ -64,7 +68,29 @@ beatdown also never lets an output replace a source. Converting `Track.wav` to F
 
 ### MP3 sources are refused
 
-A file that's already MP3 fails with "source is MP3 data — not re-encoding lossy audio", even if it's been renamed to `.wav`. Re-encoding lossy audio only adds more loss.
+A file that's already MP3 fails with "source is MP3 data — not re-encoding lossy audio", even if it's been renamed to `.wav`. Re-encoding lossy audio only adds more loss. Opus is refused for the same reason. [Links](#youtube-and-soundcloud-links) are the one exception.
+
+## YouTube and SoundCloud links
+
+```
+beatdown "https://www.youtube.com/watch?v=..." ~/Music/Edits --format flac
+```
+
+One link is one track. Playlists, sets, channels and profiles aren't supported yet; a video link that also mentions a playlist gives you just the video.
+
+**What you need.** [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) on your `PATH`, or `--yt-dlp PATH`. For YouTube, yt-dlp may also want [Deno](https://github.com/yt-dlp/yt-dlp/wiki/EJS). The sites change often, so if links stop working, update yt-dlp first.
+
+**What you get.** beatdown takes the best audio the site offers and never lets yt-dlp convert it. On YouTube that's usually Opus at about 128 kbps. On SoundCloud it's the file the artist uploaded if they turned downloads on, otherwise the stream, usually AAC at about 160 kbps. Thirty-second previews and copy-protected tracks are refused.
+
+**MP3 or FLAC.** A FLAC holds the audio as the site sent it. The one change is that peaks over full scale, which lossy streams of loud tracks can have, are clipped, as they would be on playback. An MP3 is compressed a second time and loses a little more. Neither can bring back what the site already threw away.
+
+**Signing in.** Some things are only there for signed-in users: many artists' original files on SoundCloud, and the higher bitrates that come with Go+ and YouTube Premium. `--cookies-from-browser firefox` lets yt-dlp use the sign-in from your browser. beatdown passes the name on and never looks at the cookies itself.
+
+**Names and tags.** The file is called "Artist - Title", from what the site says, and tagged the same way. If that file is already in the destination, the link is skipped without downloading. `--dry-run` looks the track up and shows what it would do.
+
+**Safety.** The download goes into a private temporary folder that's deleted at the end, also after a failure or Ctrl-C. A download shorter than the length the site gives is refused.
+
+**Permission.** YouTube's terms don't allow downloading without permission. SoundCloud's only allow it where the uploader has turned downloads on. Only use this for music you have permission to use.
 
 ## Formats
 

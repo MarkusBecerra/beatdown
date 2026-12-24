@@ -9,18 +9,21 @@ namespace beatdown {
 struct AudioInfo {
     int channels = 0;
     int sample_rate = 0;
-    // For an M4A source, the container's declared length until the stream has been read to its
-    // end, then the exact number of frames it decoded to (see M4aDecoder in m4a_decoder.cpp).
+    // For an M4A or WebM source, the container's declared length until the stream has been read to
+    // its end, then the exact number of frames it decoded to (see M4aDecoder in m4a_decoder.cpp).
     int64_t frames = 0;
-    int format = 0;        // raw libsndfile format word; 0 for an M4A source
+    int format = 0;        // raw libsndfile format word; 0 for an M4A or WebM source
     int bits = 0;          // 8/16/24/32
     bool is_float = false;
-    string ffmpeg_decoder;   // the FFmpeg decoder reading an M4A source ("aac" or "alac"); empty for libsndfile
+    string ffmpeg_decoder;   // the FFmpeg decoder reading an M4A or WebM source ("aac", "alac" or "opus"); empty for libsndfile
     double seconds() const { return sample_rate ? double(frames) / sample_rate : 0.0; }
     int64_t pcm_bytes() const { return frames * channels * (bits / 8); }
     // Task 18 fix round 2: a source already coded as MPEG (MP3) -- re-encoding lossy audio is
     // refused rather than silently done, so this is checked before any encode is attempted.
     bool is_mpeg() const { return (format & SF_FORMAT_TYPEMASK) == SF_FORMAT_MPEG; }
+    // Opus in WebM (FFmpeg) or in Ogg (libsndfile), lossy too.
+    bool is_vorbis() const { return (format & SF_FORMAT_SUBMASK) == SF_FORMAT_VORBIS; }
+    bool is_opus() const { return ffmpeg_decoder == "opus" || (format & SF_FORMAT_SUBMASK) == SF_FORMAT_OPUS; }
 };
 
 // Task 18 fix round 2: guards every libsndfile sf_open call, read or write, process-wide. The
@@ -34,13 +37,13 @@ struct AudioInfo {
 mutex& sf_open_mutex();
 
 // A source file being decoded. Two backends sit behind this interface (PRD Q16): libsndfile for
-// WAV/AIFF/FLAC (and the MP3s that are refused), and FFmpeg's libraries for M4A (AAC or ALAC in
-// an MP4 container). Callers only ever see this class.
+// WAV/AIFF/FLAC and MP3, and FFmpeg's libraries for M4A (AAC or ALAC in an MP4 container) and
+// WebM (Opus). convert_one decides which of them it converts. Callers only ever see this class.
 class Decoder {
 public:
-    // Picks the backend by content, not extension: a file that opens with an MP4 'ftyp' box goes
-    // to FFmpeg, everything else to libsndfile -- the same way an MP3 renamed to .wav is still
-    // recognised as MP3. On failure returns nullptr and sets `error`.
+    // Picks the backend by content, not extension: a file that opens with an MP4 'ftyp' box or
+    // a WebM header goes to FFmpeg, everything else to libsndfile -- the same way an MP3 renamed
+    // to .wav is still recognised as MP3. On failure returns nullptr and sets `error`.
     static unique_ptr<Decoder> open(const fs::path& path, string& error);
     virtual ~Decoder() = default;
     Decoder(const Decoder&) = delete;
@@ -55,8 +58,11 @@ public:
     virtual int64_t read_float(float* interleaved, int64_t frames) = 0;
     virtual int64_t read_int(int32_t* interleaved, int64_t frames) = 0;
     virtual bool seek_start() = 0;
+    // Frames handed out since the start (or the last seek_start()): once a read has returned 0, what
+    // the source really holds, whatever length its header gives.
+    int64_t frames_read() const { return frames_read_; }
     // "" unless reading stopped early because the source couldn't be decoded to its end (a
-    // damaged or truncated M4A) -- a read that returns 0 then means "gave up", not "finished".
+    // damaged or truncated M4A or WebM) -- a read that returns 0 then means "gave up", not "finished".
     // libsndfile doesn't distinguish the two, so this is always "" for its formats.
     const string& read_error() const { return read_error_; }
 
@@ -66,6 +72,7 @@ protected:
     Tags tags_;
     fs::path path_;
     string read_error_;
+    int64_t frames_read_ = 0;
 };
 
 }  // namespace beatdown

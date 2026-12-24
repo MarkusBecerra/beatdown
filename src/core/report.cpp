@@ -94,7 +94,7 @@ void ConsoleReporter::skipped(const Job& job) {
 void ConsoleReporter::would_convert(const Job& job, int64_t estimated_bytes) {
     if (quiet_) return;
     lock_guard<mutex> lock(g_out);
-    out_ << "  → " << path_to_utf8(job.output.filename()) << "    " << format_size(job.source_bytes) << " → ~" << format_size(estimated_bytes) << "\n";
+    out_ << "  → " << path_to_utf8(job.output.filename()) << "    " << (job.source_bytes > 0 ? format_size(job.source_bytes) + " " : "") << "→ ~" << format_size(estimated_bytes) << "\n";
 }
 
 void ConsoleReporter::summary(const Summary& summary_data) {
@@ -131,6 +131,11 @@ void ConsoleReporter::summary(const Summary& summary_data) {
 void ConsoleReporter::error(const string& message) {
     lock_guard<mutex> lock(g_out);
     out_ << "beatdown: " << message << "\n";
+}
+
+void ConsoleReporter::notice(const string& message) {
+    lock_guard<mutex> lock(g_out);
+    out_ << message << "\n" << std::flush;   // a download can take a while after it
 }
 
 }  // namespace beatdown

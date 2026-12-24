@@ -335,3 +335,98 @@ TEST_CASE("Decoder rejects an M4A packet that decodes to a different length than
     read_all<float>(*decoder);
     REQUIRE_THAT(decoder->read_error(), ContainsSubstring("a packet decoded to " + to_string(samples) + " samples where the file says 4096"));
 }
+
+TEST_CASE("Decoder reads Opus in WebM, recognised by content, at its level, length and start") {
+    const int channels = GENERATE(1, 2);
+    const double seconds = GENERATE(2.0, 2.0071);   // whole packets, and a last one that is mostly padding
+    TempDir temp_dir;
+    FixtureSpec spec{.rate = 48000, .channels = channels, .seconds = seconds, .amplitude = 0.5};
+    string error_message;
+    auto decoder = Decoder::open(make_webm(temp_dir.path / "misnamed.wav", WebmCodec::Opus, spec), error_message);
+    INFO(error_message);
+    REQUIRE(decoder);
+    REQUIRE(decoder->info().ffmpeg_decoder == "opus");   // never libopus, so every OS decodes the same
+    REQUIRE(decoder->info().sample_rate == 48000);
+    REQUIRE(decoder->info().channels == channels);
+    REQUIRE(decoder->info().is_float);
+    REQUIRE(decoder->info().seconds() == Catch::Approx(seconds).margin(0.05));   // the header's estimate
+
+    vector<float> samples = read_all<float>(*decoder);
+    INFO(decoder->read_error());
+    REQUIRE(decoder->read_error().empty());
+    vector<float> original = sine_for_test(spec);
+    // Pre-skip and padding are both gone. FFmpeg's encoder forgets its own 120-sample delay when it
+    // finishes, so its files really are that much short; libopus's come out exact.
+    const auto missing = static_cast<int64_t>((original.size() - samples.size()) / channels);
+    INFO(missing);
+    REQUIRE(samples.size() <= original.size());
+    REQUIRE(missing <= 120);
+    REQUIRE(decoder->info().frames == static_cast<int64_t>(samples.size() / channels));
+    // Lined up with the original: a pre-skip left in would leave a residual as loud as the signal.
+    vector<float> residual(samples.size());
+    for (size_t index = 0; index < samples.size(); ++index) residual[index] = samples[index] - original[index];
+    const size_t middle_first = static_cast<size_t>(24000) * channels, middle_last = static_cast<size_t>(72000) * channels;
+    REQUIRE(rms_dbfs(samples, middle_first, middle_last) == Catch::Approx(20.0 * log10(0.5 / sqrt(2.0))).margin(0.5));
+    REQUIRE(rms_dbfs(residual, middle_first, middle_last) < -30.0);
+
+    REQUIRE(decoder->seek_start());
+    REQUIRE(read_all<float>(*decoder) == samples);
+}
+
+TEST_CASE("Decoder exposes WebM tags") {
+    TempDir temp_dir;
+    Tags tags;
+    tags.title = "Deep Cut"; tags.artist = "Måns – 東京";
+    string error_message;
+    auto decoder = Decoder::open(make_webm(temp_dir.path / "a.webm", WebmCodec::Opus, {.seconds = 0.2, .tags = tags}), error_message);
+    REQUIRE(decoder);
+    REQUIRE(decoder->tags().title == "Deep Cut");
+    REQUIRE(decoder->tags().artist == "Måns – 東京");
+}
+
+TEST_CASE("Decoder refuses a WebM whose audio isn't Opus, or that is damaged, and names the container") {
+    TempDir temp_dir;
+    string error_message;
+    REQUIRE_FALSE(Decoder::open(make_webm(temp_dir.path / "vorbis.webm", WebmCodec::Vorbis, {.seconds = 0.5}), error_message));
+    REQUIRE_THAT(error_message, ContainsSubstring("unsupported audio codec in WebM container: vorbis"));
+    write_bytes(temp_dir.path / "junk.webm", "\x1A\x45\xDF\xA3junkjunkjunkjunk");
+    REQUIRE_FALSE(Decoder::open(temp_dir.path / "junk.webm", error_message));
+    REQUIRE_THAT(error_message, ContainsSubstring("WebM container"));
+}
+
+TEST_CASE("Decoder reports a WebM whose audio ends early instead of just stopping") {
+    const bool on_packet_boundary = GENERATE(true, false);
+    TempDir temp_dir;
+    auto file = make_webm(temp_dir.path / "cut.webm", WebmCodec::Opus, {.seconds = 4.0});
+    fs::resize_file(file, packet_boundary(file, 0.5) + (on_packet_boundary ? 0 : 7));
+    string error_message;
+    auto decoder = Decoder::open(file, error_message);
+    INFO(error_message);
+    REQUIRE(decoder);
+    REQUIRE(read_all<float>(*decoder).size() / 2 < 3 * 48000);
+    REQUIRE_FALSE(decoder->read_error().empty());
+}
+
+TEST_CASE("Decoder reads a fragmented M4A to its end") {
+    const char* movflags = GENERATE("+empty_moov", "+delay_moov", "", "+empty_moov+global_sidx", "+dash+delay_moov");
+    TempDir temp_dir;
+    FixtureSpec spec{.rate = 44100, .seconds = 3.0};
+    INFO(movflags);
+    string error_message;
+    auto decoder = Decoder::open(make_fragmented_m4a(temp_dir.path / "a.m4a", spec, movflags), error_message);
+    INFO(error_message);
+    REQUIRE(decoder);
+    vector<float> samples = read_all<float>(*decoder);
+    INFO(decoder->read_error());
+    REQUIRE(decoder->read_error().empty());
+    // Nothing is missing, however far into the file its index is spread. Without an index up front the encoder's priming and padding, 1024 samples each at most, may be left in.
+    const auto frames = static_cast<int64_t>(samples.size() / 2);
+    INFO(frames);
+    REQUIRE(frames >= 3 * 44100);
+    REQUIRE(frames <= 3 * 44100 + 2048);
+    REQUIRE(decoder->info().frames == frames);
+    REQUIRE(rms_dbfs(samples, 88200, samples.size() - 88200) == Catch::Approx(20.0 * log10(0.5 / sqrt(2.0))).margin(0.25));
+
+    REQUIRE(decoder->seek_start());
+    REQUIRE(read_all<float>(*decoder) == samples);
+}
