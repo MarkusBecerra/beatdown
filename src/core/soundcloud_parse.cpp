@@ -134,8 +134,11 @@ optional<string> canonical_track_link(string_view link) {
 optional<string> canonical_short_link(string_view link) {
     const string url = with_https(link);
     auto split = split_https(url);
-    if (!split || split->host != "on.soundcloud.com" || !is_slug(split->path)) return nullopt;
-    return string(kHttps) + "on.soundcloud.com/" + string(split->path);
+    if (!split || split->host != "on.soundcloud.com") return nullopt;
+    string_view code = split->path;
+    if (code.ends_with('/')) code.remove_suffix(1);
+    if (!is_slug(code)) return nullopt;
+    return string(kHttps) + "on.soundcloud.com/" + string(code);
 }
 
 bool is_soundcloud_url(string_view url) {
@@ -177,7 +180,7 @@ optional<SoundcloudTrack> parse_soundcloud_track(string_view text, string& error
     const json document = json::parse(text, nullptr, false);
     const string kind = text_member(document, "kind");
     if (kind.empty()) { error = "SoundCloud sent a reply beatdown doesn't understand"; return nullopt; }
-    if (kind != "track") { error = "that link is a " + sanitize_utf8(kind) + ", not a single track"; return nullopt; }
+    if (kind != "track") { error = "that link is a " + printable_line(kind) + ", not a single track"; return nullopt; }
 
     SoundcloudTrack track;
     bool copy_protected = false, preview = false;

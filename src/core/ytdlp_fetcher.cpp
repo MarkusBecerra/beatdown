@@ -35,7 +35,6 @@ optional<string> parse_date(const string& text) {
     return nullopt;
 }
 
-// "Artist - Song" by "Artist" is just "Song".
 Tags tags_from_fields(const vector<string>& fields) {
     Tags tags;
     const string& artist = fields[kArtist];
