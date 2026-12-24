@@ -1,6 +1,14 @@
 #include "core/platform/platform.hpp"
+#include <cerrno>
+#include <fcntl.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "core/unicode.hpp"
+
+extern char** environ;   // POSIX has no header that declares it
 
 namespace beatdown::platform {
 
@@ -32,6 +40,72 @@ optional<FileId> file_id(const fs::path& path) {
     struct stat file_stat{};
     if (stat(path.c_str(), &file_stat) != 0) return nullopt;
     return FileId{static_cast<uint64_t>(file_stat.st_dev), static_cast<uint64_t>(file_stat.st_ino)};
+}
+
+optional<fs::path> find_program(string_view name) {
+    const char* path_variable = getenv("PATH");
+    if (!path_variable) return nullopt;
+    std::istringstream entries(path_variable);
+    for (string entry; std::getline(entries, entry, ':');) {
+        if (!entry.starts_with('/')) continue;   // relative, or empty, which means the current folder
+        fs::path candidate = fs::path(entry) / name;
+        error_code fs_error;
+        if (fs::is_regular_file(candidate, fs_error) && access(candidate.c_str(), X_OK) == 0) return candidate;
+    }
+    return nullopt;
+}
+
+optional<int> run_program(const fs::path& program, const vector<string>& args, const fs::path& stdout_file,
+                          const fs::path& stderr_file, const atomic<bool>& cancel, string& error) {
+    vector<char*> argv{const_cast<char*>(program.c_str())};
+    for (const string& arg : args) argv.push_back(const_cast<char*>(arg.c_str()));
+    argv.push_back(nullptr);
+
+    posix_spawn_file_actions_t file_actions;
+    posix_spawn_file_actions_init(&file_actions);
+    posix_spawn_file_actions_addopen(&file_actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_addopen(&file_actions, STDOUT_FILENO, stdout_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    posix_spawn_file_actions_addopen(&file_actions, STDERR_FILENO, stderr_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+
+    // The program starts with the default signal behaviour, whatever ours is. It stays in our
+    // process group, so Ctrl-C in the terminal reaches it too.
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init(&attributes);
+    sigset_t default_signals, no_signals;
+    sigemptyset(&no_signals);
+    sigemptyset(&default_signals);
+    for (int sig : {SIGINT, SIGTERM, SIGPIPE}) sigaddset(&default_signals, sig);
+    posix_spawnattr_setsigdefault(&attributes, &default_signals);
+    posix_spawnattr_setsigmask(&attributes, &no_signals);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK);
+
+    pid_t child = 0;
+    int spawn_error = posix_spawn(&child, program.c_str(), &file_actions, &attributes, argv.data(), environ);
+    posix_spawnattr_destroy(&attributes);
+    posix_spawn_file_actions_destroy(&file_actions);
+    if (spawn_error != 0) {
+        error = "couldn't start " + path_to_utf8(program) + ": " + std::generic_category().message(spawn_error);
+        return nullopt;
+    }
+
+    // Polling, because no portable wait takes a timeout or notices `cancel`.
+    optional<chrono::steady_clock::time_point> kill_time;
+    for (;;) {
+        int status = 0;
+        pid_t waited = waitpid(child, &status, WNOHANG);
+        if (waited == child) return WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status);
+        if (waited < 0 && errno != EINTR) {
+            error = "lost track of " + path_to_utf8(program) + ": " + std::generic_category().message(errno);
+            return nullopt;
+        }
+        if (cancel && !kill_time) {
+            kill(child, SIGTERM);
+            kill_time = chrono::steady_clock::now() + chrono::seconds(3);
+        } else if (kill_time && chrono::steady_clock::now() > *kill_time) {
+            kill(child, SIGKILL);
+        }
+        sleep_for(chrono::milliseconds(20));
+    }
 }
 
 }  // namespace beatdown::platform

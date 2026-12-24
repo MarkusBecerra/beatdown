@@ -133,6 +133,35 @@ string sanitize_utf8(string_view text) {
     return out;
 }
 
+string printable_line(string_view text) {
+    string clean = sanitize_utf8(text);
+    string out;
+    out.reserve(clean.size());
+    for (size_t index = 0; index < clean.size(); ++index) {
+        unsigned char byte = static_cast<unsigned char>(clean[index]);
+        // Bidirectional overrides (U+202A-U+202E, U+2066-U+2069) can make a name read as another one.
+        const string_view here = string_view(clean).substr(index, 3);
+        if ((here >= "\xE2\x80\xAA" && here <= "\xE2\x80\xAE") || (here >= "\xE2\x81\xA6" && here <= "\xE2\x81\xA9")) {
+            index += 2;
+            continue;
+        }
+        // C1 (U+0080-U+009F) is 0xC2 followed by 0x80-0x9F.
+        bool c1 = byte == 0xC2 && static_cast<unsigned char>(clean[index + 1]) <= 0x9F;
+        if (c1) ++index;
+        if (!c1 && byte > 0x20 && byte != 0x7F) out.push_back(clean[index]);
+        else if (!out.empty() && out.back() != ' ') out.push_back(' ');
+    }
+    if (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+
+string utf8_prefix(const string& text, size_t max_bytes) {
+    if (text.size() <= max_bytes) return text;
+    size_t end = max_bytes;
+    while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;   // not inside a character
+    return text.substr(0, end);
+}
+
 string path_to_utf8(const fs::path& path) {
     auto code_units = path.u8string();
     return string(reinterpret_cast<const char*>(code_units.data()), code_units.size());
