@@ -4,6 +4,8 @@
 
 beatdown turns a folder of WAV, AIFF, FLAC or M4A files into MP3s that rekordbox and CDJs will play without complaint. It's made for the moment a batch of unreleased tracks lands in your Downloads folder and you want them on a USB stick before the gig. Point it at the folder and it encodes everything in parallel to 320 kbps CBR MP3, or to lossless FLAC if your players take it. Tags come along, and every output is checked against its source before beatdown calls it done.
 
+It can also take a YouTube or SoundCloud link, for the edits and one-offs that never made it to a store.
+
 It runs on macOS, Windows and Linux. Everything happens on your own machine, and your music is never uploaded anywhere.
 
 ## Install
@@ -44,11 +46,23 @@ beatdown ~/Downloads/"Patreon Sept Drop" "/Volumes/USB/Patreon Sept Drop" \
 
 That tags `simple fact - slipz Mastered_Master.wav` with artist "simple fact" and title "slipz". The filename itself stays as it was.
 
+### From a link
+
+```
+beatdown "https://soundcloud.com/artist/some-edit" "/Volumes/USB/Edits" --format flac
+```
+
+Links need [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), a separate free program that does the downloading. Nothing else in beatdown uses it. Keep the quotes, because most shells trip over the `?` and `&` in a link.
+
+YouTube only has lossy audio, and so does SoundCloud unless the artist turned downloads on, so beatdown warns you every time. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is.
+
+YouTube's terms don't allow downloading, and SoundCloud's only do where the artist has turned it on. Stick to music you have permission to use.
+
 `beatdown --help` lists every option. [docs/usage.md](docs/usage.md) explains them properly, along with exit codes, what Ctrl-C does, and how to add beatdown to your file manager's right-click menu.
 
 ## A few things worth knowing
 
-beatdown won't convert MP3s. Re-encoding audio that's already been compressed only makes it worse, so it refuses and tells you why.
+beatdown won't convert MP3s from your disk. Re-encoding audio that's already been compressed only makes it worse, so it refuses and tells you why.
 
 It won't invent a missing drive either. If `/Volumes/USB` isn't mounted, beatdown stops with an error instead of quietly creating a folder by that name on your boot disk.
 

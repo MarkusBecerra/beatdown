@@ -360,3 +360,125 @@ TEST_CASE("convert_one names the codec when an MP4's audio isn't AAC or ALAC") {
     REQUIRE(result.outcome == Outcome::Failed);
     REQUIRE_THAT(result.error, ContainsSubstring("unsupported audio codec in MP4 container: ac3"));
 }
+
+static Options link_options(const fs::path& destination, double seconds) {
+    Options options = make_options(destination);
+    options.link = LinkSource{};
+    options.link->seconds = seconds;
+    return options;
+}
+
+TEST_CASE("convert_one refuses Opus from a local file and converts it from a link") {
+    TempDir temp_dir;
+    const bool ogg = GENERATE(false, true);
+    auto source = ogg ? make_audio(temp_dir.path / "ogg.wav", {.container = SF_FORMAT_OGG, .subtype = SF_FORMAT_OPUS, .seconds = 3.0})
+                      : make_webm(temp_dir.path / "a.webm", WebmCodec::Opus, {.seconds = 3.0});
+    const fs::path out = temp_dir.path / "out";
+    atomic<bool> cancel{false};
+    FileResult local = convert_one(job(source, out / "a.mp3"), make_options(out), cancel);
+    REQUIRE(local.outcome == Outcome::Failed);
+    REQUIRE(local.error == "source is Opus audio — not re-encoding lossy audio");
+    REQUIRE_FALSE(fs::exists(out));
+
+    Options options = link_options(out, 3.0);
+    FileResult mp3 = convert_one(job(source, out / "a.mp3"), options, cancel);
+    INFO(mp3.error);
+    REQUIRE(mp3.outcome == Outcome::Converted);   // includes the content check against the decoded Opus
+    options.encode.format = Format::Flac;
+    FileResult flac = convert_one(job(source, out / "a.flac"), options, cancel);
+    INFO(flac.error);
+    REQUIRE(flac.outcome == Outcome::Converted);
+}
+
+TEST_CASE("convert_one converts an MP3 and a fragmented M4A from a link") {
+    TempDir temp_dir;
+    const fs::path out = temp_dir.path / "out";
+    atomic<bool> cancel{false};
+    auto wav = make_audio(temp_dir.path / "a.wav", {.rate = 44100, .seconds = 3.0});
+    REQUIRE(convert_one(job(wav, temp_dir.path / "a.mp3"), make_options(temp_dir.path), cancel).outcome == Outcome::Converted);
+    FileResult from_mp3 = convert_one(job(temp_dir.path / "a.mp3", out / "a.mp3"), link_options(out, 3.0), cancel);
+    INFO(from_mp3.error);
+    REQUIRE(from_mp3.outcome == Outcome::Converted);
+    Options flac_options = link_options(out, 3.0); flac_options.encode.format = Format::Flac;
+    FileResult mp3_to_flac = convert_one(job(temp_dir.path / "a.mp3", out / "a.flac"), flac_options, cancel);
+    INFO(mp3_to_flac.error);
+    REQUIRE(mp3_to_flac.outcome == Outcome::Converted);
+    auto m4a = make_fragmented_m4a(temp_dir.path / "a.m4a", {.rate = 44100, .seconds = 3.0});
+    FileResult from_m4a = convert_one(job(m4a, out / "b.mp3"), link_options(out, 3.0), cancel);
+    INFO(from_m4a.error);
+    REQUIRE(from_m4a.outcome == Outcome::Converted);
+}
+
+TEST_CASE("convert_one fails a download that is shorter than the site says") {
+    TempDir temp_dir;
+    const fs::path out = temp_dir.path / "out";
+    auto source = make_webm(temp_dir.path / "a.webm", WebmCodec::Opus, {.seconds = 3.0});
+    atomic<bool> cancel{false};
+    FileResult cut_off = convert_one(job(source, out / "a.mp3"), link_options(out, 213.4), cancel);
+    REQUIRE(cut_off.outcome == Outcome::Failed);
+    REQUIRE(cut_off.error == "the download is incomplete: 3.0 s of 213.4 s");
+    REQUIRE(fs::is_empty(out));
+    // Rounding on the site's side, a file longer than it says, and a site that gives no length are all fine.
+    const double site_seconds = GENERATE(4.0, 1.0, 0.0);
+    FileResult fine = convert_one(job(source, out / "a.mp3"), link_options(out, site_seconds), cancel);
+    INFO(fine.error);
+    REQUIRE(fine.outcome == Outcome::Converted);
+}
+
+// The length in an MP3's own header survives the cut, so it can't be what is compared.
+TEST_CASE("convert_one fails a cut-off MP3 download by the audio it holds, not by its header") {
+    TempDir temp_dir;
+    const fs::path out = temp_dir.path / "out";
+    atomic<bool> cancel{false};
+    auto wav = make_audio(temp_dir.path / "a.wav", {.rate = 44100, .seconds = 8.0});
+    REQUIRE(convert_one(job(wav, temp_dir.path / "a.mp3"), make_options(temp_dir.path), cancel).outcome == Outcome::Converted);
+    fs::resize_file(temp_dir.path / "a.mp3", fs::file_size(temp_dir.path / "a.mp3") / 2);
+    FileResult result = convert_one(job(temp_dir.path / "a.mp3", out / "a.mp3"), link_options(out, 8.0), cancel);
+    REQUIRE(result.outcome == Outcome::Failed);
+    REQUIRE_THAT(result.error, ContainsSubstring("the download is incomplete: 4.0 s of 8.0 s"));
+}
+
+TEST_CASE("resolve_tags fills gaps from the link before the filename") {
+    TempDir temp_dir;
+    Tags own; own.title = "Own Title";
+    string error_message;
+    auto decoder = Decoder::open(make_audio(temp_dir.path / "Name Artist - Name Title.wav", {.seconds = 0.1, .tags = own}), error_message);
+    Options options; options.tag_from_name = true;
+    options.link = LinkSource{};
+    options.link->tags.title = "Site Title"; options.link->tags.album = "Site Album";
+    Tags tags = resolve_tags(*decoder, options);
+    REQUIRE(tags.title == "Own Title");
+    REQUIRE(tags.album == "Site Album");
+    REQUIRE(tags.artist == "Name Artist");
+    options.link->tags.artist = "Site Artist";
+    REQUIRE(resolve_tags(*decoder, options).artist == "Site Artist");
+}
+
+TEST_CASE("convert_one refuses a linked MP3 whose header hides part of the audio, even if the site gives no length") {
+    TempDir temp_dir;
+    atomic<bool> cancel{false};
+    const fs::path out = temp_dir.path / "out", joined = temp_dir.path / "joined.mp3";
+    // Two MP3s in one file: the first one's header speaks only for itself.
+    string bytes;
+    for (const char* name : {"a", "b"}) {
+        fs::path wav = make_audio(temp_dir.path / (string(name) + ".wav"), {.seconds = 3.0});
+        fs::path mp3 = temp_dir.path / (string(name) + ".mp3");
+        REQUIRE(convert_one(job(wav, mp3), make_options(temp_dir.path), cancel).outcome == Outcome::Converted);
+        bytes += read_file(mp3);
+    }
+    write_bytes(joined, bytes);
+    FileResult result = convert_one(job(joined, out / "joined.mp3"), link_options(out, 0.0), cancel);
+    REQUIRE(result.outcome == Outcome::Failed);
+    REQUIRE_THAT(result.error, ContainsSubstring("to its end"));
+}
+
+TEST_CASE("convert_one turns a linked Ogg Vorbis upload into FLAC") {
+    TempDir temp_dir;
+    atomic<bool> cancel{false};
+    const fs::path ogg = make_audio(temp_dir.path / "a.ogg", {.container = SF_FORMAT_OGG, .subtype = SF_FORMAT_VORBIS, .seconds = 1.0});
+    Options options = link_options(temp_dir.path / "out", 1.0);
+    options.encode.format = Format::Flac;
+    FileResult result = convert_one(job(ogg, temp_dir.path / "out/a.flac"), options, cancel);
+    INFO(result.error);
+    REQUIRE(result.outcome == Outcome::Converted);
+}

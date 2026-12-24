@@ -10,8 +10,8 @@ LGPL libraries
 --------------
 
 @BEATDOWN_LGPL_LINES@
-FFmpeg is built with only libavformat, libavcodec and libavutil, and without
-any of its GPL or non-free parts.
+FFmpeg is built with only libavformat, libavcodec, libswresample and
+libavutil, and without any of its GPL or non-free parts.
 
 The LGPL lets you replace these libraries with your own builds. To relink
 beatdown against modified versions:

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "fixtures.hpp"
+#include "set_env.hpp"
 
 #ifndef _WIN32
 #include <sys/wait.h>
@@ -137,4 +138,34 @@ TEST_CASE("cli: refuses a destination whose parent is missing") {
     REQUIRE(result.code == 2);
     REQUIRE_THAT(result.output, ContainsSubstring("does not exist"));
     REQUIRE_FALSE(fs::exists(temp_dir.path / "Volumes"));
+}
+
+TEST_CASE("cli: converts a SoundCloud link through yt-dlp") {
+    TempDir temp_dir;
+    make_fragmented_m4a(temp_dir.path / "audio.m4a", {.seconds = 1.0});
+    write_bytes(temp_dir.path / "info.txt", "id=1\ntitle=DJ Name - Some Edit\nuploader=dj\nduration=1.0\nacodec=mp4a.40.2\nabr=160\nformat_id=hls_aac_160k\n");
+    ScopedEnv info("FAKE_YT_DLP_INFO", temp_dir.path / "info.txt");
+    ScopedEnv audio("FAKE_YT_DLP_AUDIO", temp_dir.path / "audio.m4a");
+    auto result = run_cli({"https://soundcloud.com/dj/some-edit", (temp_dir.path / "out").string(), "--yt-dlp", FAKE_YT_DLP}, temp_dir.path / "1.log");
+    INFO(result.output);
+    REQUIRE(result.code == 0);
+    REQUIRE(fs::exists(temp_dir.path / "out/DJ Name - Some Edit.mp3"));
+    REQUIRE_THAT(result.output, ContainsSubstring("this is lossy audio from SoundCloud (AAC, about 160 kbps)"));
+}
+
+TEST_CASE("cli: a link without yt-dlp, or to an unsupported page, exits 2") {
+    TempDir temp_dir;
+    string out = (temp_dir.path / "out").string();
+    {
+        ScopedEnv path("PATH", temp_dir.path);
+        auto result = run_cli({"https://youtu.be/abc", out}, temp_dir.path / "1.log");
+        REQUIRE(result.code == 2);
+        REQUIRE_THAT(result.output, ContainsSubstring("links need yt-dlp"));
+    }
+    auto missing = run_cli({"https://youtu.be/abc", out, "--yt-dlp", (temp_dir.path / "nope").string()}, temp_dir.path / "2.log");
+    REQUIRE(missing.code == 2);
+    auto other_site = run_cli({"https://example.com/song", out, "--yt-dlp", FAKE_YT_DLP}, temp_dir.path / "3.log");
+    REQUIRE(other_site.code == 2);
+    REQUIRE_THAT(other_site.output, ContainsSubstring("only YouTube and SoundCloud"));
+    REQUIRE_FALSE(fs::exists(out));
 }

@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <algorithm>
 #include "core/scanner.hpp"
 #include "fixtures.hpp"
@@ -180,4 +181,20 @@ TEST_CASE("scan reports a missing source") {
     string error_message;
     scan(make_options(temp_dir.path / "nope", temp_dir.path / "out"), error_message);
     REQUIRE_FALSE(error_message.empty());
+}
+
+TEST_CASE("scan accepts a downloaded file whatever its extension or name, but only for a link") {
+    const char* name = GENERATE("a.webm", "a.opus", "a.mp3", "._a.webm", "no extension");
+    TempDir temp_dir;
+    write_bytes(temp_dir.path / "download" / name, "x");
+    Options options; options.source = temp_dir.path / "download" / name; options.destination = temp_dir.path / "out";
+    string error;
+    Plan local = scan(options, error);
+    REQUIRE(local.to_convert.empty());
+    REQUIRE(local.ignored == 1);
+    options.link = LinkSource{};
+    Plan linked = scan(options, error);
+    REQUIRE(linked.to_convert.size() == 1);
+    REQUIRE(linked.to_convert[0].source == options.source);
+    REQUIRE(linked.ignored == 0);
 }

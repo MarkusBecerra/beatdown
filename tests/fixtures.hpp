@@ -59,6 +59,16 @@ fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec 
 // then the audio in one-second pieces ('moof' and 'mdat' boxes). Joined, they're a playable file.
 vector<string> split_fragments(const fs::path& m4a);
 
+// AAC in a fragmented MP4 with a fragment every 0.5 s, as YouTube and SoundCloud serve it: the
+// index is spread over the file instead of being in 'moov'. `extra_movflags` picks how 'moov' is
+// written, e.g. "+empty_moov" or "+delay_moov".
+fs::path make_fragmented_m4a(const fs::path& file, const FixtureSpec& spec = {}, const char* extra_movflags = "+empty_moov");
+
+// A WebM made like make_m4a's files. Opus, which only takes 48 kHz mono or stereo, is what YouTube
+// serves; Vorbis (stereo only) is a codec beatdown refuses.
+enum class WebmCodec { Opus, Vorbis };
+fs::path make_webm(const fs::path& file, WebmCodec codec, const FixtureSpec& spec = {});
+
 // The integer samples make_m4a hands the ALAC encoder for `spec`, interleaved and left-justified
 // in 32 bits: exactly what Decoder::read_int must give back, since ALAC is lossless.
 vector<int32_t> alac_samples(const FixtureSpec& spec);

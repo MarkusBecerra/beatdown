@@ -6,9 +6,9 @@ This is the map of the repository: what's where, how the pieces fit, and where t
 
 ## What beatdown is
 
-A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless).
+A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless), or downloads a YouTube or SoundCloud link through yt-dlp first.
 
-It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Its defining promises:
+It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Only links need another program, yt-dlp. Its defining promises:
 - **Source files are never modified.**
 - **A half-written output never appears under its real name.**
 - **An output never overwrites a source.**
@@ -68,11 +68,13 @@ The detailed versions of this picture, with every decision point and failure pat
 2. **Verify everything, twice.** After encoding, the new file's headers are checked (bitrate, sample rate, length), then its *audio* is decoded and compared with the source. The comparison tolerances come from measurements (`docs/club-readiness-measurements.md`). That's also why the CLI only offers MP3 settings the check can vouch for.
 3. **Formats sit behind interfaces.** `Decoder` has two backends:
    - libsndfile, for WAV, AIFF and FLAC;
-   - FFmpeg, for M4A.
+   - FFmpeg, for M4A, and for WebM from links.
 
    `Encoder` has two:
    - LAME, for MP3;
    - libsndfile, for FLAC.
+
+   `Fetcher` has one, yt-dlp, for links.
 
    Adding a format means adding a backend, not changing the pipeline.
 4. **Parallel, one file per thread.** A small thread pool runs one conversion per worker. The few shared hazards each have a guard:
