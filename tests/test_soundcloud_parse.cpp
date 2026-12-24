@@ -99,6 +99,21 @@ TEST_CASE("parse_soundcloud_track prefers the credited artist and falls back to 
     REQUIRE(parse_soundcloud_track(track_json(stream("aac_160k"), R"("publisher_metadata":null,)"), error)->tags.artist == "DJ");
 }
 
+TEST_CASE("parse_soundcloud_track reads the artist out of an Artist - Title title") {
+    string error;
+    auto tags = [&](string title, const string& artist) {
+        string json = track_json(stream("aac_160k"), R"("publisher_metadata":{"artist":")" + artist + "\"},");
+        json.replace(json.find("Song (Edit)"), 11, title);
+        return parse_soundcloud_track(json, error)->tags;
+    };
+    REQUIRE(tags("Drake - Hotline (DJ Edit)", "").artist == "Drake");
+    REQUIRE(tags("Drake - Hotline (DJ Edit)", "").title == "Hotline (DJ Edit)");
+    REQUIRE(tags("Drake - Hotline", "Drake").title == "Hotline");
+    REQUIRE(tags("Drake - Hotline", "Drake x DJ").title == "Drake - Hotline");
+    REQUIRE(tags(" - Hotline", "").artist == "DJ");
+    REQUIRE(tags("a\\u001b]0;x\\u0007\\u009bb", "").title->find_first_of("\x1b\x07\x9b") == string::npos);
+}
+
 TEST_CASE("parse_soundcloud_track says why a track can't be saved") {
     auto reason = [](const string& json) {
         string error;

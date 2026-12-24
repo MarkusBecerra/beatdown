@@ -75,12 +75,25 @@ string text_member(const json& object, const char* key) {
     return value && value->is_string() ? value->get<string>() : string();
 }
 
-// Titles are free text typed by uploaders; line breaks and the like don't belong in a tag.
-optional<string> tag_text(string text) {
-    for (char& c : text) if (static_cast<unsigned char>(c) < ' ' || c == '\x7f') c = ' ';
-    const size_t first = text.find_first_not_of(' ');
-    if (first == string::npos) return nullopt;
-    return sanitize_utf8(text.substr(first, text.find_last_not_of(' ') - first + 1));
+// Free text typed by uploaders, which ends up in tags, file names and the terminal.
+optional<string> tag_text(const string& text) {
+    string line = printable_line(text);
+    return line.empty() ? nullopt : optional(line);
+}
+
+// The credited artist if there is one, otherwise the one in an "Artist - Title" title, otherwise
+// the uploader: the same order yt-dlp's tags are put together in, so a track gets the same name.
+Tags track_tags(const optional<string>& title, const optional<string>& credited, const optional<string>& uploader) {
+    Tags tags;
+    tags.title = title;
+    tags.artist = credited ? credited : uploader;
+    if (!title) return tags;
+    if (credited) {
+        tags.title = without_artist(*title, *credited);
+    } else if (Tags split = tags_from_filename(*title); split.artist && !split.artist->empty() && !split.title->empty()) {
+        return split;
+    }
+    return tags;
 }
 
 // "aac_160k" -> 160; 0 for a preset that isn't AAC at a stated rate.
@@ -202,10 +215,11 @@ optional<SoundcloudTrack> parse_soundcloud_track(string_view text, string& error
     track.has_original = is_true("downloadable") && is_true("has_downloads_left");
     track.authorization = text_member(document, "track_authorization");
     track.secret_token = text_member(document, "secret_token");
-    track.tags.title = tag_text(text_member(document, "title"));
+    const json* publisher = member(document, "publisher_metadata");
+    const json* user = member(document, "user");
+    track.tags = track_tags(tag_text(text_member(document, "title")), publisher ? tag_text(text_member(*publisher, "artist")) : nullopt,
+                            user ? tag_text(text_member(*user, "username")) : nullopt);
     track.tags.genre = tag_text(text_member(document, "genre"));
-    if (const json* publisher = member(document, "publisher_metadata")) track.tags.artist = tag_text(text_member(*publisher, "artist"));
-    if (const json* user = member(document, "user"); user && !track.tags.artist) track.tags.artist = tag_text(text_member(*user, "username"));
     return track;
 }
 

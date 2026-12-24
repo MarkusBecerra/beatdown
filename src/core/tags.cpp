@@ -14,6 +14,11 @@ Tags tags_from_filename(string_view stem) {
     return tags;
 }
 
+string without_artist(const string& title, const string& artist) {
+    string prefix = artist + " - ";
+    return title.size() > prefix.size() && title.starts_with(prefix) ? title.substr(prefix.size()) : title;
+}
+
 string strip_suffixes(string title, const vector<string>& suffixes) {
     for (const auto& suffix : suffixes) {
         if (suffix.empty() || title.size() <= suffix.size()) continue;
