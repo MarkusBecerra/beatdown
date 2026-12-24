@@ -55,6 +55,10 @@ vector<float> sine_for_test(const FixtureSpec& spec);
 enum class M4aCodec { Aac, Alac, Ac3 };
 fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec = {}, bool moov_first = false);
 
+// `m4a` repackaged, without re-encoding, the way SoundCloud streams a track: the MP4 header first,
+// then the audio in one-second pieces ('moof' and 'mdat' boxes). Joined, they're a playable file.
+vector<string> split_fragments(const fs::path& m4a);
+
 // The integer samples make_m4a hands the ALAC encoder for `spec`, interleaved and left-justified
 // in 32 bits: exactly what Decoder::read_int must give back, since ALAC is lossless.
 vector<int32_t> alac_samples(const FixtureSpec& spec);

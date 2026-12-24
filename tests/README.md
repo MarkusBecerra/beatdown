@@ -18,7 +18,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 - **No binary test files are checked in.** Every audio file a test needs is generated at test time, in a fresh temporary folder, from a few parameters. This keeps the repository small and makes each test's input visible in its own code.
 - **One file per module.** `test_x.cpp` tests `src/core/x.cpp`; `test_cli.cpp` tests the executable.
 - **One `TEST_CASE` per behaviour**, named as a sentence describing that behaviour.
-- **Tests exercise the real libraries.** Almost nothing is mocked: an MP3 test really encodes with LAME and really decodes the result. The exceptions are the runner tests, which can swap in a fake per-file conversion function and a recording reporter. Those two are hooks the engine exposes for exactly this.
+- **Tests exercise the real libraries.** Almost nothing is mocked: an MP3 test really encodes with LAME and really decodes the result. The SoundCloud tests answer the network requests themselves, so the suite never goes online. The other exceptions are the runner tests, which can swap in a fake per-file conversion function and a recording reporter. Those two are hooks the engine exposes for exactly this.
 - **The CLI tests run the real `beatdown` executable** as a separate process and check its exit code and output. CMake passes its path in as `BEATDOWN_BIN` and builds it before the tests.
 - **Environment-dependent checks adapt rather than fail.** Tests that need to create symlinks `SKIP` where the OS doesn't allow it (e.g. Windows without Developer Mode). Assertions about Unicode-normalization twins apply only where the filesystem really treats the two names as one file (macOS APFS, not Linux ext4).
 
@@ -30,6 +30,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 | `make_audio(path, spec)` | A test tone written with libsndfile as WAV, AIFF or FLAC, at any sample format, rate, channel count, length, level and frequency, optionally tagged. The `FixtureSpec` struct describes it, with sensible defaults (24-bit 48 kHz stereo, 1 s, 440 Hz at half scale). |
 | `make_m4a(path, codec, spec, moov_first)` | The same tone as an M4A, encoded with FFmpeg's own AAC or ALAC encoder. It can also make an AC-3-in-MP4 file, a codec beatdown must refuse. `moov_first` puts the file's index before the audio, as iTunes does, instead of after it, as FFmpeg does by default. |
 | `alac_samples(spec)` / `sine_for_test(spec)` | The exact samples a fixture was built from, so a lossless round trip can be checked sample for sample. |
+| `split_fragments(m4a)` | An M4A cut into the pieces a streaming site would serve it in, without re-encoding. |
 | `write_bytes` / `read_file` | Write or read raw bytes. Used for corrupt files, and for proving an existing file was left untouched. |
 | `kCorruptWav` | A deliberately broken WAV header. |
 | `amp_for_dbfs(db)` | Converts a level in dBFS to a linear amplitude for building tones at a given level. |
@@ -56,6 +57,8 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 | `test_scheduler.cpp` | The thread pool: every job exactly once, real overlap, order with one worker, cancellation, exceptions. |
 | `test_space.cpp` | Output-size estimates, the 10% margin, reading free space. |
 | `test_platform.cpp` | File identity: the same file under two spellings matches, different files don't, a missing file has none. |
+| `test_soundcloud_parse.cpp` | Reading SoundCloud's links, pages, API replies and playlists: the ways people paste a link, picking the best stream, why a track is refused, malformed input, and never trusting another host. |
+| `test_soundcloud.cpp` | `SoundcloudFetcher` against canned responses: a stream saved byte for byte and decoded, client id renewal, short links, error messages, and no file left after a failure or cancellation. |
 | `test_version.cpp` | The version string matches the project version. |
 
 ## Things to know
