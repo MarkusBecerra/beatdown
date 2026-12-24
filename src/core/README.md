@@ -103,7 +103,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - It looks the track up, prints the quality warning (even under `--quiet`), downloads into a `ScratchFolder`, and hands the file to `run()` with `Options::link` set. That field is what lets `convert_one()` accept lossy audio.
   - If the output exists, or for a dry run, it stops before downloading.
 - **`link.{hpp,cpp}`**: which links are accepted, and the output's file name.
-- **`fetcher.hpp`**: the `Fetcher` interface, `resolve()` then `fetch()`. A site's own downloader can replace yt-dlp behind it.
+- **`fetcher.hpp`**: the `Fetcher` interface, `resolve()` then `fetch()`. `SoundcloudFetcher` and yt-dlp sit behind it.
 - **`ytdlp_fetcher.{hpp,cpp}`**: the `Fetcher` that runs yt-dlp. Everything yt-dlp prints comes from the internet, so it's cleaned of control characters before anyone sees it.
 - **`scheduler.{hpp,cpp}`**: `run_parallel()`, a minimal thread pool.
   - Workers repeatedly claim the next job index from an atomic counter.
@@ -233,13 +233,14 @@ A file is only renamed into place after passing two checks: its headers, then it
 
 ### Fetching from SoundCloud
 
-Not connected to the command line yet: nothing in a normal run touches the network.
+SoundCloud links come here unless the user asks for yt-dlp or a sign-in. Converting files never touches the network.
 
 - **`soundcloud.{hpp,cpp}`**: `SoundcloudFetcher` gets a track the way SoundCloud's own web player does.
   - `resolve()` turns a link into tags, a length and the best AAC stream.
   - `fetch()` joins the stream's ten-second pieces into one `.m4a`, exactly as served. The file only gets its name once every piece has arrived whole and the length matches the track.
 - **`soundcloud_parse.{hpp,cpp}`**: the pure functions behind it, which read links, web pages, API replies and playlists. Their input comes off the network, so they trust none of it, and only follow https links to SoundCloud's own hosts. Copy-protected and preview-only tracks are refused here.
-- **`http.hpp`**: `HttpClient`, the interface the fetcher makes its requests through. Only the tests implement it so far.
+- **`http.hpp`**: `HttpClient`, the interface the fetcher makes its requests through. The tests answer it with canned replies.
+- **`curl_client.{hpp,cpp}`**: the real `HttpClient`, over libcurl. It asks a rule about every address, redirects included, before requesting it, retries hiccups, and stops on Ctrl-C.
 
 ### Shared helpers
 

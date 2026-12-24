@@ -9,6 +9,7 @@
     { "name": "ffmpeg", "default-features": false, "features": ["avcodec", "avformat", "swresample"] },
     "cli11",
     "nlohmann-json",
+    { "name": "curl", "default-features": false, "features": ["ssl"] },
     "catch2"
   ],
   "builtin-baseline": "3b40cc830657ee5c16704c3eb598a6bc70e150c7"

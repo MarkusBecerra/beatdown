@@ -43,6 +43,8 @@ optional<FileId> file_id(const fs::path& path) {
                   (static_cast<uint64_t>(info.nFileIndexHigh) << 32) | info.nFileIndexLow};
 }
 
+optional<string> ca_file() { return nullopt; }
+
 optional<fs::path> find_program(string_view name) {
     std::wstring path_variable(32767, L'\0');   // the longest an environment variable can be
     path_variable.resize(GetEnvironmentVariableW(L"PATH", path_variable.data(), static_cast<DWORD>(path_variable.size())));

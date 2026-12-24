@@ -1,9 +1,11 @@
 #include <CLI/CLI.hpp>
+#include "core/curl_client.hpp"
 #include "core/link_runner.hpp"
 #include "core/options.hpp"
 #include "core/platform/platform.hpp"
 #include "core/report.hpp"
 #include "core/runner.hpp"
+#include "core/soundcloud.hpp"
 #include "core/unicode.hpp"
 #include "core/version.hpp"
 #include "core/ytdlp_fetcher.hpp"
@@ -45,10 +47,18 @@ static int convert_link(const beatdown::Options& options, const string& url, con
     string error;
     optional<beatdown::Site> site = beatdown::parse_link(url, error);
     if (!site) { reporter.error(error); return 2; }
+    // yt-dlp is the one that can sign in, and asking for it by name is asking for it.
+    if (*site == beatdown::Site::SoundCloud && yt_dlp.empty() && cookies_from_browser.empty()) {
+        auto scratch = beatdown::ScratchFolder::create(error);
+        if (!scratch) { reporter.error(error); return 1; }
+        beatdown::CurlClient http(g_cancel, beatdown::is_soundcloud_url);
+        beatdown::SoundcloudFetcher fetcher(http);
+        return beatdown::run_link(options, url, *site, fetcher, *scratch, reporter, g_cancel);
+    }
     std::error_code fs_error;
     optional<fs::path> program = yt_dlp.empty() ? beatdown::platform::find_program("yt-dlp") : fs::absolute(expand_tilde(yt_dlp), fs_error);
     if (!program || !fs::is_regular_file(*program, fs_error)) {
-        reporter.error(yt_dlp.empty() ? "links need yt-dlp, a separate free program, and it isn't on your PATH. "
+        reporter.error(yt_dlp.empty() ? "this link needs yt-dlp, a separate free program, and it isn't on your PATH. "
                                         "See https://github.com/yt-dlp/yt-dlp/wiki/Installation, or say where it is with --yt-dlp PATH"
                                       : "there is no yt-dlp program at " + yt_dlp);
         return 2;
@@ -98,7 +108,7 @@ int main(int argc, char** argv) {
     // "--strip-suffix Y" would fail to parse with "At most 1 required but received 2" instead of
     // appending a second entry.
     app.add_option("--strip-suffix", options.strip_suffixes, "Drop trailing text from the derived Title (repeatable)")->allow_extra_args(false);
-    app.add_option("--yt-dlp", yt_dlp, "The yt-dlp program that downloads links (default: the one on your PATH)");
+    app.add_option("--yt-dlp", yt_dlp, "The yt-dlp program for YouTube links (default: the one on your PATH); if given, SoundCloud links use it too");
     app.add_option("--cookies-from-browser", cookies_from_browser, "Download links signed in as you are in this browser, e.g. firefox (passed on to yt-dlp)");
     app.add_flag("--dry-run", options.dry_run, "Show the plan, write nothing");
     auto* quiet = app.add_flag("--quiet", options.quiet, "Only the summary and failures");

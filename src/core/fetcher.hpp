@@ -17,8 +17,8 @@ struct RemoteTrack {
     bool original = false;   // the file the artist uploaded, not a stream made from it
 };
 
-// Gets the audio behind a link. yt-dlp is the only implementation; the interface is here so that
-// beatdown's own downloader can replace it later (issues #29 and #30).
+// Gets the audio behind a link. SoundcloudFetcher does it itself; yt-dlp does YouTube, and
+// SoundCloud when the user wants to be signed in.
 class Fetcher {
 public:
     virtual ~Fetcher() = default;

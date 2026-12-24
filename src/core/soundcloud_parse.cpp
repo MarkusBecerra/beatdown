@@ -197,6 +197,9 @@ optional<SoundcloudTrack> parse_soundcloud_track(string_view text, string& error
     if (duration && duration->is_number()) track.seconds = duration->get<double>() / 1000;
     if (!(track.seconds > 0)) { error = "SoundCloud didn't say how long this track is"; return nullopt; }
 
+    if (const json* id = member(document, "id"); id && id->is_number_unsigned()) track.id = to_string(id->get<uint64_t>());
+    auto is_true = [&](const char* key) { const json* value = member(document, key); return value && value->is_boolean() && value->get<bool>(); };
+    track.has_original = is_true("downloadable") && is_true("has_downloads_left");
     track.authorization = text_member(document, "track_authorization");
     track.secret_token = text_member(document, "secret_token");
     track.tags.title = tag_text(text_member(document, "title"));

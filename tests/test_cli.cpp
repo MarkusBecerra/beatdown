@@ -160,7 +160,7 @@ TEST_CASE("cli: a link without yt-dlp, or to an unsupported page, exits 2") {
         ScopedEnv path("PATH", temp_dir.path);
         auto result = run_cli({"https://youtu.be/abc", out}, temp_dir.path / "1.log");
         REQUIRE(result.code == 2);
-        REQUIRE_THAT(result.output, ContainsSubstring("links need yt-dlp"));
+        REQUIRE_THAT(result.output, ContainsSubstring("needs yt-dlp"));
     }
     auto missing = run_cli({"https://youtu.be/abc", out, "--yt-dlp", (temp_dir.path / "nope").string()}, temp_dir.path / "2.log");
     REQUIRE(missing.code == 2);
