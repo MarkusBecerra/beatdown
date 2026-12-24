@@ -6,7 +6,7 @@
   "dependencies": [
     { "name": "libsndfile", "default-features": false, "features": ["external-libs", "mpeg"] },
     "mp3lame",
-    { "name": "ffmpeg", "default-features": false, "features": ["avcodec", "avformat"] },
+    { "name": "ffmpeg", "default-features": false, "features": ["avcodec", "avformat", "swresample"] },
     "cli11",
     "catch2"
   ],
