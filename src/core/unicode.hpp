@@ -16,6 +16,14 @@ string latin1_to_utf8(string_view text);
 // re-decoded from it, with cp1252's five undefined bytes becoming U+FFFD. The result is always
 // valid UTF-8.
 string sanitize_utf8(string_view text);
+
+// Text from the internet as one line that is safe to print: sanitize_utf8, then every control
+// character (C0, DEL, C1, so no terminal escape sequences) becomes a space, runs of spaces become
+// one, and the ends are trimmed.
+string printable_line(string_view text);
+// The longest start of valid UTF-8 `text` that fits in `max_bytes` without splitting a character.
+string utf8_prefix(const string& text, size_t max_bytes);
+
 string path_to_utf8(const fs::path& path);
 
 // Builds a path from UTF-8 bytes via std::u8string, so `text` is interpreted as UTF-8
