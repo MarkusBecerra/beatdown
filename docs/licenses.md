@@ -17,4 +17,4 @@ The LGPL requires that you can relink beatdown against a different build of thos
 
 ## BSD-style libraries
 
-Release binaries also contain libFLAC, libogg, libvorbis and opus (which libsndfile uses for FLAC and Ogg Vorbis/Opus), and CLI11, compiled in from its headers. Their licences require their copyright notices to ship with the binaries. vcpkg installs each one's licence text as `share/<port>/copyright` under `build/<preset>/vcpkg_installed/<triplet>/`.
+Release binaries also contain libFLAC, libogg, libvorbis and opus (which libsndfile uses for FLAC and Ogg Vorbis/Opus), and CLI11 and nlohmann-json (MIT), compiled in from their headers. Their licences require their copyright notices to ship with the binaries. vcpkg installs each one's licence text as `share/<port>/copyright` under `build/<preset>/vcpkg_installed/<triplet>/`.

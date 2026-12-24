@@ -231,6 +231,16 @@ A file is only renamed into place after passing two checks: its headers, then it
   - `--quiet` keeps only the failures and the summary; `--verbose` adds encoder settings, the M4A decoder in use, skip lines and decoded peaks.
   - Worker threads call `file()` concurrently, so every write takes one output lock.
 
+### Fetching from SoundCloud
+
+Not connected to the command line yet: nothing in a normal run touches the network.
+
+- **`soundcloud.{hpp,cpp}`**: `SoundcloudFetcher` gets a track the way SoundCloud's own web player does.
+  - `resolve()` turns a link into tags, a length and the best AAC stream.
+  - `fetch()` joins the stream's ten-second pieces into one `.m4a`, exactly as served. The file only gets its name once every piece has arrived whole and the length matches the track.
+- **`soundcloud_parse.{hpp,cpp}`**: the pure functions behind it, which read links, web pages, API replies and playlists. Their input comes off the network, so they trust none of it, and only follow https links to SoundCloud's own hosts. Copy-protected and preview-only tracks are refused here.
+- **`http.hpp`**: `HttpClient`, the interface the fetcher makes its requests through. Only the tests implement it so far.
+
 ### Shared helpers
 
 - **`unicode.{hpp,cpp}`**:

@@ -26,6 +26,7 @@ The libraries it builds:
 | `mp3lame` | The MP3 encoder (LAME). |
 | `ffmpeg[avcodec, avformat]` | Decodes M4A: the MP4 container, AAC and ALAC. Built without FFmpeg's GPL and non-free parts. |
 | `cli11` | Command-line parsing. Header-only, compiled into the executable. |
+| `nlohmann-json` | Reads SoundCloud's replies. Header-only, compiled into the engine. |
 | `catch2` | The test framework (tests only). |
 
 macOS builds also use the custom *triplets* in [`../triplets/`](../triplets/README.md), which set the minimum macOS version.

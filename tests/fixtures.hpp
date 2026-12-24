@@ -65,6 +65,10 @@ fs::path make_fragmented_m4a(const fs::path& file, const FixtureSpec& spec = {},
 enum class WebmCodec { Opus, Vorbis };
 fs::path make_webm(const fs::path& file, WebmCodec codec, const FixtureSpec& spec = {});
 
+// `m4a` repackaged, without re-encoding, the way SoundCloud streams a track: the MP4 header first,
+// then the audio in one-second pieces ('moof' and 'mdat' boxes). Joined, they're a playable file.
+vector<string> split_fragments(const fs::path& m4a);
+
 // The integer samples make_m4a hands the ALAC encoder for `spec`, interleaved and left-justified
 // in 32 bits: exactly what Decoder::read_int must give back, since ALAC is lossless.
 vector<int32_t> alac_samples(const FixtureSpec& spec);
