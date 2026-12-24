@@ -36,6 +36,8 @@ public:
     virtual void would_convert(const Job& job, int64_t estimated_bytes) = 0;
     virtual void summary(const Summary& summary_data) = 0;
     virtual void error(const string& message) = 0;
+    // Something the user should know before the work starts, such as the quality of a link's audio.
+    virtual void notice(const string& message) = 0;
 };
 
 class ConsoleReporter : public Reporter {
@@ -48,6 +50,7 @@ public:
     void would_convert(const Job& job, int64_t estimated_bytes) override;
     void summary(const Summary& summary_data) override;
     void error(const string& message) override;
+    void notice(const string& message) override;   // --quiet doesn't hide it: a warning has to be seen
 private:
     ostream& out_;
     bool quiet_, verbose_;

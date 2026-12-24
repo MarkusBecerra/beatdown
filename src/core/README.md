@@ -99,6 +99,12 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - Each file converts inside a `try`, so one file's unexpected exception becomes an ordinary failure instead of ending the batch.
   - A disk-full failure raises the same cancel flag Ctrl-C does, so no new files start. The summary then says "disk full" rather than "interrupted".
   - The conversion function is a parameter, which lets tests substitute a fake one.
+- **`link_runner.{hpp,cpp}`**: `run_link()`, for a YouTube or SoundCloud link instead of a folder.
+  - It looks the track up, prints the quality warning (even under `--quiet`), downloads into a `ScratchFolder`, and hands the file to `run()` with `Options::link` set. That field is what lets `convert_one()` accept lossy audio.
+  - If the output exists, or for a dry run, it stops before downloading.
+- **`link.{hpp,cpp}`**: which links are accepted, and the output's file name.
+- **`fetcher.hpp`**: the `Fetcher` interface, `resolve()` then `fetch()`. A site's own downloader can replace yt-dlp behind it.
+- **`ytdlp_fetcher.{hpp,cpp}`**: the `Fetcher` that runs yt-dlp. Everything yt-dlp prints comes from the internet, so it's cleaned of control characters before anyone sees it.
 - **`scheduler.{hpp,cpp}`**: `run_parallel()`, a minimal thread pool.
   - Workers repeatedly claim the next job index from an atomic counter.
   - They stop claiming once the cancel flag is set or a job has thrown.
@@ -108,7 +114,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - `resolve_tags()`: the source's own tags win. With `--tag-from-name`, missing fields are filled from an "Artist - Title" filename.
   - `looks_like_disk_full()`.
 
-  It refuses sources that are already MP3, since re-encoding lossy audio only loses more. It copies the source's modification time onto the output before the rename.
+  It refuses sources that are already MP3 or Opus, since re-encoding lossy audio only loses more. A link's download is the exception, but it must be as long as the site says. It copies the source's modification time onto the output before the rename.
 
 ### Deciding what to do
 
@@ -137,7 +143,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 - **`decoder.{hpp,cpp}`**: the `Decoder` interface, `AudioInfo`, and the libsndfile implementation.
   - **`AudioInfo`** holds channels, sample rate, frame count, bit depth, whether the samples are float, and which FFmpeg decoder reads an M4A.
   - **Reading:** a decoder hands out interleaved samples, either as floats (nominally −1…+1) or as 32-bit integers, left-aligned so that a 16-bit sample *x* reads back as *x* × 65536. That is libsndfile's convention, and the M4A decoder copies it so the encoders don't care which one they got.
-  - **Choosing a backend:** `Decoder::open()` picks by the file's *content*: files starting with an MP4 `ftyp` box go to FFmpeg, everything else to libsndfile.
+  - **Choosing a backend:** `Decoder::open()` picks by the file's *content*: files starting with an MP4 `ftyp` box or a WebM header go to FFmpeg, everything else to libsndfile.
   - **`SndfileDecoder`:**
     - Reads WAV, AIFF and FLAC.
     - Also recognises MP3, so the converter can refuse it.
@@ -145,7 +151,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - **`sf_open_mutex()`:** every libsndfile open, reading or writing, must hold this one process-wide lock.
     - mpg123, libsndfile's MP3 backend, has a race inside its setup on ARM.
     - libsndfile keeps its last error in a global.
-- **`m4a_decoder.{hpp,cpp}`**: the FFmpeg backend for M4A.
+- **`m4a_decoder.{hpp,cpp}`**: the FFmpeg backend for M4A, and for Opus in WebM, which YouTube serves.
   - **How it reads:** FFmpeg's MP4 demuxer finds the audio track, and FFmpeg's *own* AAC or ALAC decoder decodes it. It asks for them by name, so macOS never swaps in Apple's decoder and every OS produces identical samples.
   - **File access:**
     - FFmpeg reads the file through beatdown's own file handle.
@@ -236,7 +242,7 @@ A file is only renamed into place after passing two checks: its headers, then it
 
 ## Subdirectories
 
-- [`platform/`](platform/README.md): the four operating-system-specific functions: Ctrl-C handling, UTF-8 console, opening a file by path with libsndfile, and file identity.
+- [`platform/`](platform/README.md): the operating-system-specific functions: Ctrl-C handling, UTF-8 console, opening a file by path with libsndfile, file identity, and finding and running another program.
 
 ## Rules to keep when changing code here
 

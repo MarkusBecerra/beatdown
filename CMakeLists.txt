@@ -42,6 +42,9 @@ add_library(beatdown_core STATIC
   src/core/converter.cpp
   src/core/report.cpp
   src/core/runner.cpp
+  src/core/link_runner.cpp
+  src/core/link.cpp
+  src/core/ytdlp_fetcher.cpp
 )
 target_include_directories(beatdown_core PUBLIC src)
 target_link_libraries(beatdown_core PUBLIC SndFile::sndfile mp3lame::mp3lame Threads::Threads)
@@ -91,13 +94,19 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_converter.cpp
     tests/test_report.cpp
     tests/test_runner.cpp
+    tests/test_link_runner.cpp
     tests/test_cli.cpp
+    tests/test_link.cpp
+    tests/test_ytdlp_fetcher.cpp
   )
   target_link_libraries(beatdown_tests PRIVATE beatdown_core Catch2::Catch2WithMain ${FFMPEG_LIBRARIES})
   # The M4A fixtures are encoded with FFmpeg's own AAC/ALAC encoders and MP4 muxer.
   target_include_directories(beatdown_tests PRIVATE tests ${FFMPEG_INCLUDE_DIRS})
   target_compile_definitions(beatdown_tests PRIVATE BEATDOWN_BIN="$<TARGET_FILE:beatdown>")
-  add_dependencies(beatdown_tests beatdown)
+  # Stands in for yt-dlp, so that no test needs the network.
+  add_executable(fake_yt_dlp tests/fake_yt_dlp.cpp)
+  target_compile_definitions(beatdown_tests PRIVATE FAKE_YT_DLP="$<TARGET_FILE:fake_yt_dlp>")
+  add_dependencies(beatdown_tests beatdown fake_yt_dlp)
   include(Catch)
   catch_discover_tests(beatdown_tests)
 endif()

@@ -24,6 +24,7 @@ struct RecordingReporter : Reporter {
     void would_convert(const Job& job, int64_t estimated_bytes) override { lock_guard<mutex> lock(mutex_instance); would_converts.push_back({job, estimated_bytes}); }
     void summary(const Summary& summary_data) override { last = summary_data; }
     void error(const string& message) override { errors.push_back(message); }
+    void notice(const string&) override {}
 };
 
 static Options make_options(const fs::path& source, const fs::path& destination) { Options options; options.source = source; options.destination = destination; options.jobs = 2; return options; }

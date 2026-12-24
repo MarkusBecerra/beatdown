@@ -18,7 +18,7 @@ The `beatdown` executable's `main()`, and nothing else. It turns command-line ar
 3. **Building `Options`.**
    - A path that starts with `~/` is expanded to the home directory (`HOME`, or `USERPROFILE` on Windows). The shell doesn't expand `~` inside quotes, and the README's own examples quote their paths.
    - Paths are built from UTF-8 with `path_from_utf8`, so they survive on Windows.
-4. **Running.** It installs the Ctrl-C handler, creates a `ConsoleReporter` writing to standard output, and calls `beatdown::run`.
+4. **Running.** It installs the Ctrl-C handler, creates a `ConsoleReporter` writing to standard output, and calls `beatdown::run`. If the source is a link, `convert_link()` checks it, finds yt-dlp, makes the temporary folder and calls `beatdown::run_link` instead.
 
 **Exit codes:**
 
@@ -26,7 +26,7 @@ The `beatdown` executable's `main()`, and nothing else. It turns command-line ar
 |---|---|
 | `0` | Success, or `--help` / `--version`. |
 | `1` | One or more files failed, or there wasn't enough free space. This code also covers an internal error: any exception that escapes the engine is caught here, printed as `beatdown: internal error: …`, and turned into `1` instead of crashing. |
-| `2` | A usage error. CLI11 prints the problem; `run` also returns `2` for a missing source or a destination whose parent folder doesn't exist. |
+| `2` | A usage error. CLI11 prints the problem; `run` also returns `2` for a missing source, an unsupported link, a missing yt-dlp or a destination whose parent folder doesn't exist. |
 | `130` | Interrupted by Ctrl-C. |
 
 **Why the bitrate and VBR choices are limited:** beatdown checks every MP3 it writes against its source (see `content_check` in `core`). Below 128 kbps, and at VBR levels 4 and 9, that check can't certify the result reliably. So the CLI only offers the settings it can stand behind; the comment in `main.cpp` has the details.

@@ -26,13 +26,13 @@ There is no built-in macOS tool for this. Apple's AudioToolbox — the engine be
 ## 3. Goals
 
 1. **Batch or single file.** One command converts a whole folder tree, or just one file when that is all you have (R5). Same tool, same output, same options either way.
-2. **Local and private.** Conversion happens on your own machine; files are never sent to an online converter. *(Revised after v1: this used to read "no network access, ever". The concern was ad-laden online conversion services, not the network itself, so beatdown may use the network if a feature ever needs it, as long as the music stays on your machine.)*
+2. **Local and private.** Conversion happens on your own machine; files are never sent to an online converter. *(Revised after v1: this used to read "no network access, ever". The concern was ad-laden online conversion services, not the network itself, so beatdown may use the network if a feature ever needs it, as long as the music stays on your machine. Since then it does, for YouTube and SoundCloud links: #29, #30.)*
 3. **Correct output for rekordbox.** 320 kbps constant bitrate MP3 by default, ID3v2 tags, filenames preserved exactly; rekordbox must show *320 kbps* on import. FLAC on request (`--format flac`), lossless and tagged, for players that read it.
 4. **Safe.** Source files are never modified or deleted. No half-written MP3s are ever left in the output folder, even on Ctrl-C.
 5. **Incremental, and never clobbers.** A file whose output already exists in the destination is skipped and reported, so re-running on a folder converts only what's new — point it at the whole Downloads folder and it does the right thing. Re-encoding an existing output is an explicit `--overwrite`.
 6. **Fast.** Encodes in parallel across all cores. A 100-track batch should finish in a couple of minutes on an M-series Mac.
 7. **Clear about what happened.** A per-file progress line and an end-of-run summary: converted / skipped / failed, size before and after, elapsed time. Failures are reported, never silently swallowed.
-8. **Cross-platform and self-contained.** One codebase; the same command and the same behaviour on macOS, Windows and Linux; a single binary per platform with the encoder built in, so a fresh machine needs nothing installed first.
+8. **Cross-platform and self-contained.** One codebase; the same command and the same behaviour on macOS, Windows and Linux; a single binary per platform with the encoder built in, so a fresh machine needs nothing installed first. *(Links are the exception: they need yt-dlp.)*
 
 ## 4. Non-goals (v1)
 
