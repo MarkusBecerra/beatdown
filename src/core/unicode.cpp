@@ -139,6 +139,12 @@ string printable_line(string_view text) {
     out.reserve(clean.size());
     for (size_t index = 0; index < clean.size(); ++index) {
         unsigned char byte = static_cast<unsigned char>(clean[index]);
+        // Bidirectional overrides (U+202A-U+202E, U+2066-U+2069) can make a name read as another one.
+        const string_view here = string_view(clean).substr(index, 3);
+        if ((here >= "\xE2\x80\xAA" && here <= "\xE2\x80\xAE") || (here >= "\xE2\x81\xA6" && here <= "\xE2\x81\xA9")) {
+            index += 2;
+            continue;
+        }
         // C1 (U+0080-U+009F) is 0xC2 followed by 0x80-0x9F.
         bool c1 = byte == 0xC2 && static_cast<unsigned char>(clean[index + 1]) <= 0x9F;
         if (c1) ++index;

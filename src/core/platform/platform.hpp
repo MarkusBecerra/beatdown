@@ -29,7 +29,7 @@ optional<fs::path> find_program(string_view name);
 
 // Runs `program` with `args` (UTF-8) and waits for it. No shell is involved: every argument
 // arrives exactly as given. Its stdin is empty; stdout and stderr go to the two files, which are
-// created or replaced. When `cancel` becomes true the program, and on Windows everything it
+// created or replaced; on Windows it also starts in stdout_file's folder. When `cancel` becomes true the program, and on Windows everything it
 // started, is stopped. Returns its exit code (128 + signal if a signal ended it), or nullopt with
 // `error` set if it couldn't be started. After a cancel the return value means nothing.
 optional<int> run_program(const fs::path& program, const vector<string>& args, const fs::path& stdout_file,

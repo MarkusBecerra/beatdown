@@ -80,3 +80,7 @@ TEST_CASE("utf16_to_utf8 turns an unpaired surrogate into U+FFFD") {
     REQUIRE(utf16_to_utf8(u16string{u'a', char16_t(0xDC00)}) == "a" + kReplacement);
     REQUIRE(utf16_to_utf8(u16string{u'a', char16_t(0xD83C)}) == "a" + kReplacement);   // high surrogate at the end
 }
+
+TEST_CASE("printable_line drops characters that reorder text") {
+    REQUIRE(beatdown::printable_line("a\xE2\x80\xAE" "b\xE2\x81\xA6" "c \xE2\x80\x93 d") == "abc \xE2\x80\x93 d");
+}

@@ -409,6 +409,7 @@ int64_t M4aDecoder::read(Sample* out, int64_t frames) {
     // the end of the stream (6.1 doesn't; the start is always trimmed), so it's done here: the
     // same file then decodes to the same length whichever FFmpeg beatdown was built with.
     if (declared_frames_ > 0) frames = std::min(frames, declared_frames_ - frames_read_);
+    if (!read_error_.empty()) return 0;   // frame_ may be one that doesn't fit info_
     if (!frame_) return 0;   // a failed seek_start() closed everything; read_error() says why
     int64_t done = 0;
     while (done < frames) {

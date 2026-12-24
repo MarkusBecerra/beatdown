@@ -19,7 +19,7 @@ string sanitize_utf8(string_view text);
 
 // Text from the internet as one line that is safe to print: sanitize_utf8, then every control
 // character (C0, DEL, C1, so no terminal escape sequences) becomes a space, runs of spaces become
-// one, and the ends are trimmed.
+// one, the ends are trimmed, and characters that reorder the text around them are dropped.
 string printable_line(string_view text);
 // The longest start of valid UTF-8 `text` that fits in `max_bytes` without splitting a character.
 string utf8_prefix(const string& text, size_t max_bytes);

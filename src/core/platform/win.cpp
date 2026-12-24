@@ -143,10 +143,12 @@ optional<int> run_program(const fs::path& program, const vector<string>& args, c
     startup.lpAttributeList = attribute_list;
     PROCESS_INFORMATION info{};
     // Suspended until it is in the job, so that it can't start anything outside it.
+    // yt-dlp looks for its helper programs in the current folder first, so it mustn't be the user's.
+    const fs::path folder = stdout_file.parent_path();
     bool started = UpdateProcThreadAttribute(attribute_list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherited,
                                              sizeof(inherited), nullptr, nullptr) &&
                    CreateProcessW(program.c_str(), command_line.data(), nullptr, nullptr, TRUE,
-                                  CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                                  CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, folder.c_str(),
                                   &startup.StartupInfo, &info);
     DWORD start_error = GetLastError();
     DeleteProcThreadAttributeList(attribute_list);

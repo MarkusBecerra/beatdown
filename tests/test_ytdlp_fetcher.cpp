@@ -202,3 +202,9 @@ TEST_CASE("yt-dlp: cancelling a download stops it and leaves nothing behind") {
     REQUIRE(fs::is_empty(setup.music));
     REQUIRE(fs::is_empty(setup.work_dir));
 }
+
+TEST_CASE("yt-dlp: gets the link as https and without its fragment") {
+    Setup setup("id=1\ntitle=x\n");
+    REQUIRE(setup.fetcher->resolve("HTTP://soundcloud.com/a/b?x=1#__youtubedl_smuggle=y", Site::SoundCloud, setup.cancel, setup.error));
+    REQUIRE_THAT(read_file(setup.args_log), EndsWith("\n--\nhttps://soundcloud.com/a/b?x=1\n\n"));
+}

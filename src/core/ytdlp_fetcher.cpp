@@ -219,7 +219,9 @@ private:
         }
         if (!cookies_from_browser_.empty()) args.insert(args.end(), {"--cookies-from-browser", cookies_from_browser_});
         args.insert(args.end(), specific_args.begin(), specific_args.end());
-        args.insert(args.end(), {"--", url});
+        // Always https. And without the "#" part, which parse_link ignores but yt-dlp takes options from.
+        const size_t after_scheme = url.find("://");
+        args.insert(args.end(), {"--", "https" + url.substr(after_scheme, url.find('#') - after_scheme)});
 
         string base = "yt-dlp-" + to_string(next_number_++);
         fs::path stdout_file = work_dir_ / (base + ".out"), stderr_file = work_dir_ / (base + ".err");
