@@ -44,12 +44,12 @@ add_library(beatdown_core STATIC
   src/core/converter.cpp
   src/core/report.cpp
   src/core/runner.cpp
-  src/core/soundcloud_parse.cpp
-  src/core/soundcloud.cpp
-  src/core/curl_client.cpp
   src/core/link_runner.cpp
   src/core/link.cpp
   src/core/ytdlp_fetcher.cpp
+  src/core/soundcloud_parse.cpp
+  src/core/soundcloud.cpp
+  src/core/curl_client.cpp
 )
 target_include_directories(beatdown_core PUBLIC src)
 target_link_libraries(beatdown_core PUBLIC SndFile::sndfile mp3lame::mp3lame Threads::Threads)
@@ -103,11 +103,11 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_runner.cpp
     tests/test_link_runner.cpp
     tests/test_cli.cpp
+    tests/test_link.cpp
+    tests/test_ytdlp_fetcher.cpp
     tests/test_soundcloud_parse.cpp
     tests/test_soundcloud.cpp
     tests/test_curl_client.cpp
-    tests/test_link.cpp
-    tests/test_ytdlp_fetcher.cpp
   )
   target_link_libraries(beatdown_tests PRIVATE beatdown_core Catch2::Catch2WithMain ${FFMPEG_LIBRARIES})
   # The M4A fixtures are encoded with FFmpeg's own AAC/ALAC encoders and MP4 muxer.

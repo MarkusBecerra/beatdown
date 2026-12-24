@@ -210,6 +210,22 @@ fs::path make_with_ffmpeg(const fs::path& file, const string& encoder_name, cons
 }
 }  // namespace
 
+fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec, bool moov_first) {
+    const char* encoder_name = codec == M4aCodec::Aac ? "aac" : codec == M4aCodec::Alac ? "alac" : "ac3";
+    return make_with_ffmpeg(file, encoder_name, codec == M4aCodec::Ac3 ? "mp4" : "ipod", spec, moov_first ? "movflags=+faststart" : "");
+}
+
+fs::path make_fragmented_m4a(const fs::path& file, const FixtureSpec& spec, const char* extra_movflags) {
+    // frag_duration, in microseconds, because frag_keyframe only splits video. skip_trailer: no
+    // index of the fragments at the end of the file, since the sites don't write one either.
+    const string options = string("frag_duration=500000:movflags=+frag_keyframe+default_base_moof+skip_trailer") + extra_movflags;
+    return make_with_ffmpeg(file, "aac", "mp4", spec, options.c_str());
+}
+
+fs::path make_webm(const fs::path& file, WebmCodec codec, const FixtureSpec& spec) {
+    return make_with_ffmpeg(file, codec == WebmCodec::Opus ? "opus" : "vorbis", "webm", spec, "");
+}
+
 vector<string> split_fragments(const fs::path& m4a) {
     av_log_set_level(AV_LOG_QUIET);
     AVFormatContext* raw_input = nullptr;
@@ -264,20 +280,4 @@ vector<string> split_fragments(const fs::path& m4a) {
     check(av_write_trailer(output.get()), "write trailer");
     take_piece();
     return pieces;
-}
-
-fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec, bool moov_first) {
-    const char* encoder_name = codec == M4aCodec::Aac ? "aac" : codec == M4aCodec::Alac ? "alac" : "ac3";
-    return make_with_ffmpeg(file, encoder_name, codec == M4aCodec::Ac3 ? "mp4" : "ipod", spec, moov_first ? "movflags=+faststart" : "");
-}
-
-fs::path make_fragmented_m4a(const fs::path& file, const FixtureSpec& spec, const char* extra_movflags) {
-    // frag_duration, in microseconds, because frag_keyframe only splits video. skip_trailer: no
-    // index of the fragments at the end of the file, since the sites don't write one either.
-    const string options = string("frag_duration=500000:movflags=+frag_keyframe+default_base_moof+skip_trailer") + extra_movflags;
-    return make_with_ffmpeg(file, "aac", "mp4", spec, options.c_str());
-}
-
-fs::path make_webm(const fs::path& file, WebmCodec codec, const FixtureSpec& spec) {
-    return make_with_ffmpeg(file, codec == WebmCodec::Opus ? "opus" : "vorbis", "webm", spec, "");
 }
