@@ -118,10 +118,11 @@ optional<string> canonical_track_link(string_view link) {
     return canonical;
 }
 
-bool is_soundcloud_short_link(string_view link) {
+optional<string> canonical_short_link(string_view link) {
     const string url = with_https(link);
     auto split = split_https(url);
-    return split && split->host == "on.soundcloud.com" && !split->path.empty();
+    if (!split || split->host != "on.soundcloud.com" || !is_slug(split->path)) return nullopt;
+    return string(kHttps) + "on.soundcloud.com/" + string(split->path);
 }
 
 bool is_soundcloud_url(string_view url) {
@@ -224,6 +225,12 @@ optional<HlsPlaylist> parse_hls_playlist(string_view text, string& error) {
 
         if (line.starts_with(kKey) && line.find("METHOD=NONE") == string_view::npos) {
             error = "this track is copy-protected (DRM), so beatdown can't save it";
+            return nullopt;
+        }
+        // Pieces given as ranges of one file aren't something SoundCloud does today. Ignoring the
+        // tag would fetch the whole file once per piece.
+        if (line.find("BYTERANGE") != string_view::npos && line.starts_with("#EXT-X-")) {
+            error = "SoundCloud sent a stream playlist beatdown doesn't understand";
             return nullopt;
         }
         if (line.starts_with(kMap)) {

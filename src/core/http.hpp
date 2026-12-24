@@ -17,7 +17,7 @@ struct HttpResponse {
 class HttpClient {
 public:
     virtual ~HttpClient() = default;
-    // Follows redirects. A body longer than `max_bytes` is an error, not a truncated success.
+    // Follows redirects, but only to hosts is_soundcloud_url() accepts (soundcloud_parse.hpp). A body longer than `max_bytes` is an error, not a truncated success.
     virtual HttpResponse get(const string& url, size_t max_bytes) = 0;
 };
 

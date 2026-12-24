@@ -81,7 +81,7 @@ TEST_CASE("a SoundCloud stream is saved as a file that decodes to the served aud
     REQUIRE(sqrt(energy / double(frames * 2)) > 0.3);   // a half-scale sine is 0.354
 }
 
-TEST_CASE("a refused client id is replaced once, then reported") {
+TEST_CASE("a refused client id is looked up again, then reported") {
     FakeSoundcloud http(kStubPieces);
     http.serve("https://soundcloud.com/", R"(<script src="https://a-v2.sndcdn.com/1.js"></script><script src="https://a-v2.sndcdn.com/2.js"></script>)");
     http.serve("https://a-v2.sndcdn.com/2.js", "nothing here");
@@ -96,7 +96,15 @@ TEST_CASE("a refused client id is replaced once, then reported") {
     http.requests.clear();
     REQUIRE_FALSE(fetcher.resolve(kLink, error));
     REQUIRE_THAT(error, ContainsSubstring("401"));
-    REQUIRE(std::count_if(http.requests.begin(), http.requests.end(), [](const string& url) { return url.starts_with(kApi); }) == 2);
+    REQUIRE(std::count_if(http.requests.begin(), http.requests.end(), [](const string& url) { return url.starts_with(kApi); }) == 1);   // no second try with the id just refused
+}
+
+TEST_CASE("a client id from the page that is refused gives way to one from a script") {
+    FakeSoundcloud http(kStubPieces);
+    http.serve("https://soundcloud.com/", R"({"hydratable":"apiClient","data":{"id":")" + kOldId + R"("}}<script src="https://a-v2.sndcdn.com/1.js"></script>)");
+    http.serve("https://a-v2.sndcdn.com/1.js", "client_id:\"" + kNewId + "\"");
+    string error;
+    REQUIRE(SoundcloudFetcher(http).resolve(kLink, error));
 }
 
 TEST_CASE("a short share link is followed, but only to a SoundCloud track") {
@@ -139,10 +147,17 @@ TEST_CASE("a failed or cancelled SoundCloud download leaves no file behind") {
     SECTION("a piece is cut short") { http.serve(kCdn + "2", kStubPieces[2].substr(0, 12)); }
     SECTION("an error page arrives in place of a piece") { http.serve(kCdn + "2", "<html>sorry</html>"); }
     SECTION("the playlist is shorter than the track") { track->seconds = 60; }
+    SECTION("a piece redirects to another site") { http.pages[kCdn + "2"].final_url = "https://evil.com/2"; }
+    SECTION("the network code throws") {
+        http.on_get = [&] { if (http.requests.back() == kCdn + "2") throw runtime_error("boom"); };
+        REQUIRE_THROWS(fetcher.fetch(*track, out, cancel, error));
+        REQUIRE(fs::is_empty(dir.path));
+        http.on_get = [&] { cancel = true; };
+    }
     SECTION("cancelled partway") { http.on_get = [&] { if (http.requests.back() == kCdn + "1") cancel = true; }; }
     REQUIRE_FALSE(fetcher.fetch(*track, out, cancel, error));
     REQUIRE_FALSE(error.empty());
-    REQUIRE_FALSE(fs::exists(out));
+    REQUIRE(fs::is_empty(dir.path));
 }
 
 TEST_CASE("a SoundCloud download never replaces an existing file") {

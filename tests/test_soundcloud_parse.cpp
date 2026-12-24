@@ -40,6 +40,15 @@ TEST_CASE("canonical_track_link refuses links that aren't one SoundCloud track")
     }
 }
 
+TEST_CASE("canonical_short_link accepts the phone app's share links and nothing else") {
+    for (const char* link : {"on.soundcloud.com/AbC1", "https://on.soundcloud.com/AbC1", "on.soundcloud.com/AbC1?u=https://evil.com/x"})
+        REQUIRE(canonical_short_link(link) == "https://on.soundcloud.com/AbC1");
+    for (const char* link : {"on.soundcloud.com", "on.soundcloud.com/a/b", "https://evil.com/on.soundcloud.com/a", "https://soundcloud.com/a"}) {
+        CAPTURE(link);
+        REQUIRE_FALSE(canonical_short_link(link));
+    }
+}
+
 TEST_CASE("is_soundcloud_url only trusts https on SoundCloud's own hosts") {
     REQUIRE(is_soundcloud_url("https://playback.media-streaming.soundcloud.cloud/x/init.mp4?Policy=a_b~"));
     REQUIRE(is_soundcloud_url("https://a-v2.sndcdn.com/assets/1.js"));
@@ -135,7 +144,9 @@ TEST_CASE("parse_hls_playlist refuses encrypted, unfinished and foreign playlist
     REQUIRE_FALSE(parse_hls_playlist(kInit + "#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://x\"\n" + piece + end, error));
     REQUIRE_THAT(error, ContainsSubstring("copy-protected"));
     for (const string& text : {string(), string("<html>"), kInit + piece, kInit + end, "#EXTM3U\n" + piece + end,
-                               kInit + "#EXTINF:10,\nhttps://evil.com/0.m4s\n" + end, kInit + "#EXTINF:10,\n/0.m4s\n" + end}) {
+                               kInit + "#EXTINF:10,\nhttps://evil.com/0.m4s\n" + end, kInit + "#EXTINF:10,\n/0.m4s\n" + end,
+                               kInit + "#EXT-X-BYTERANGE:100@0\n" + piece + end,
+                               "#EXTM3U\n#EXT-X-MAP:URI=\"https://x.soundcloud.cloud/init.mp4\",BYTERANGE=\"100@0\"\n" + piece + end}) {
         CAPTURE(text);
         REQUIRE_FALSE(parse_hls_playlist(text, error));
     }

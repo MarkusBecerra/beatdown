@@ -14,33 +14,48 @@ string describe(const HttpResponse& response) {
     return "SoundCloud answered with an error (HTTP " + to_string(response.status) + ")";
 }
 
+struct RemoveOnExit {
+    fs::path path;
+    ~RemoveOnExit() { error_code ignored_error; fs::remove(path, ignored_error); }
+};
+
 }  // namespace
 
-bool SoundcloudFetcher::find_client_id(string& error) {
+HttpResponse SoundcloudFetcher::get(const string& url, size_t max_bytes) {
+    HttpResponse response = http_.get(url, max_bytes);
+    if (response.ok() && !is_soundcloud_url(response.final_url)) return {0, "", "", "it redirected to another site"};
+    return response;
+}
+
+bool SoundcloudFetcher::find_client_id(const string& refused, string& error) {
     client_id_.clear();
-    const HttpResponse page = http_.get("https://soundcloud.com/", kMaxText);
+    const HttpResponse page = get("https://soundcloud.com/", kMaxText);
     if (!page.ok()) { error = describe(page); return false; }
-    if (auto id = client_id_from_page(page.body)) { client_id_ = *id; return true; }
+    if (auto id = client_id_from_page(page.body); id && *id != refused) { client_id_ = *id; return true; }
 
     // The id has been in the last script on the page, so that's where to look first.
     const vector<string> scripts = script_urls(page.body);
     for (auto url = scripts.rbegin(); url != scripts.rend(); ++url) {
-        const HttpResponse script = http_.get(*url, kMaxText);
+        const HttpResponse script = get(*url, kMaxText);
         if (!script.ok()) continue;
-        if (auto id = client_id_from_script(script.body)) { client_id_ = *id; return true; }
+        if (auto id = client_id_from_script(script.body); id && *id != refused) { client_id_ = *id; return true; }
     }
-    error = "can't find SoundCloud's client id; the site has probably changed, so beatdown needs an update";
+    error = "can't find a client id that SoundCloud accepts; the site has probably changed, so beatdown needs an update";
     return false;
 }
 
 HttpResponse SoundcloudFetcher::api_get(const string& url, const string& query, string& error) {
     HttpResponse response;
+    string refused;
     for (const bool first_try : {true, false}) {
-        if (client_id_.empty() && !find_client_id(error)) return {};
+        if (client_id_.empty() && !find_client_id(refused, error)) {
+            if (!refused.empty()) error = describe(response);   // the refusal says more than the lack of another id
+            return {};
+        }
         const char separator = url.find('?') == string::npos ? '?' : '&';
-        response = http_.get(url + separator + query + "client_id=" + client_id_, kMaxText);
+        response = get(url + separator + query + "client_id=" + client_id_, kMaxText);
         if (!first_try || (response.status != 401 && response.status != 403)) break;
-        client_id_.clear();
+        refused = std::exchange(client_id_, "");
     }
     if (!response.ok()) error = describe(response);
     return response;
@@ -48,9 +63,8 @@ HttpResponse SoundcloudFetcher::api_get(const string& url, const string& query, 
 
 optional<SoundcloudTrack> SoundcloudFetcher::resolve(const string& link, string& error) {
     auto canonical = canonical_track_link(link);
-    if (!canonical && is_soundcloud_short_link(link)) {
-        const size_t scheme = link.find("://");
-        const HttpResponse target = http_.get("https://" + (scheme == string::npos ? link : link.substr(scheme + 3)), kMaxText);
+    if (auto short_link = canonical_short_link(link); short_link && !canonical) {
+        const HttpResponse target = get(*short_link, kMaxText);
         if (!target.ok()) { error = describe(target); return nullopt; }
         canonical = canonical_track_link(target.final_url);
     }
@@ -71,7 +85,7 @@ bool SoundcloudFetcher::fetch(const SoundcloudTrack& track, const fs::path& out,
     const auto playlist_url = parse_stream_location(location.body);
     if (!playlist_url) { error = "SoundCloud sent a reply beatdown doesn't understand"; return false; }
 
-    const HttpResponse text = http_.get(*playlist_url, kMaxText);
+    const HttpResponse text = get(*playlist_url, kMaxText);
     if (!text.ok()) { error = describe(text); return false; }
     const auto playlist = parse_hls_playlist(text.body, error);
     if (!playlist) return false;
@@ -85,10 +99,13 @@ bool SoundcloudFetcher::fetch(const SoundcloudTrack& track, const fs::path& out,
 
     error_code exists_error;
     if (fs::exists(fs::symlink_status(out, exists_error))) { error = "the file to download to already exists"; return false; }
-    if (write_stream(*playlist, out, cancel, error)) return true;
-    error_code ignored_error;
-    fs::remove(out, ignored_error);
-    return false;
+    RemoveOnExit part{out};
+    part.path += ".part";
+    if (!write_stream(*playlist, part.path, cancel, error)) return false;
+    error_code rename_error;
+    fs::rename(part.path, out, rename_error);
+    if (rename_error) { error = "can't rename the finished download: " + rename_error.message(); return false; }
+    return true;
 }
 
 bool SoundcloudFetcher::write_stream(const HlsPlaylist& playlist, const fs::path& out, const atomic<bool>& cancel, string& error) {
@@ -96,7 +113,7 @@ bool SoundcloudFetcher::write_stream(const HlsPlaylist& playlist, const fs::path
     if (!file) { error = "can't create the file to download to"; return false; }
     auto append = [&](const string& url, const vector<string_view>& boxes) {
         if (cancel) { error = "cancelled"; return false; }
-        const HttpResponse piece = http_.get(url, kMaxPiece);
+        const HttpResponse piece = get(url, kMaxPiece);
         if (!piece.ok()) { error = describe(piece); return false; }
         if (!has_mp4_boxes(piece.body, boxes)) { error = "part of SoundCloud's stream arrived damaged"; return false; }
         file.write(piece.body.data(), static_cast<streamsize>(piece.body.size()));

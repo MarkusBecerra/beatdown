@@ -13,8 +13,9 @@ namespace beatdown {
 // become the plain host (the API answers 404 to m.). nullopt for anything else, sets included.
 optional<string> canonical_track_link(string_view link);
 
-// on.soundcloud.com/..., what the phone app's share button gives. It redirects to the real link.
-bool is_soundcloud_short_link(string_view link);
+// on.soundcloud.com/..., what the phone app's share button gives. It redirects to the real
+// link. Returns the address to request, nullopt for anything else.
+optional<string> canonical_short_link(string_view link);
 
 // https, on soundcloud.com, soundcloud.cloud or sndcdn.com or a subdomain of one.
 bool is_soundcloud_url(string_view url);
