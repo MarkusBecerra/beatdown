@@ -1,6 +1,6 @@
 # Building beatdown
 
-beatdown builds the same way on all three operating systems. Release binaries for macOS 11+ (universal, arm64 and x86_64), Windows x64 and Linux (x86_64 and arm64) will be attached to [Releases](https://github.com/MarkusBecerra/beatdown/releases) when a version is tagged. Until then, build from source.
+beatdown builds the same way on all three operating systems. Release binaries for macOS 11+ (universal, arm64 and x86_64), Windows x64 and Linux (x86_64 and arm64) are on the [Releases](https://github.com/MarkusBecerra/beatdown/releases) page.
 
 ## Prerequisites
 

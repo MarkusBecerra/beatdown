@@ -47,7 +47,7 @@ The detailed versions of this picture, with every decision point and failure pat
 | `external/vcpkg/` | The C/C++ package manager, pinned as a git submodule. | [`external/README.md`](external/README.md) |
 | `triplets/` | macOS build targets for vcpkg (macOS 11 and later). | [`triplets/README.md`](triplets/README.md) |
 | `cmake/` | `ThirdPartyLicenses.cmake`: which bundled libraries' licences go into a release archive. | |
-| `packaging/` | The template for `THIRD-PARTY-NOTICES.txt`, shipped next to the release binary. | |
+| `packaging/` | The template for `THIRD-PARTY-NOTICES.txt`, shipped next to the release binary, and `homebrew/`, which writes the Homebrew formula for a release. | |
 | `.github/workflows/` | CI on three OSes for every push; release binaries for every `v*` tag. | [`.github/workflows/README.md`](.github/workflows/README.md) |
 | `.github/actions/` | An in-repo action that sets up the MSVC compiler in Windows jobs. | [`.github/actions/README.md`](.github/actions/README.md) |
 | `CMakeLists.txt` | The build definition (below). | |

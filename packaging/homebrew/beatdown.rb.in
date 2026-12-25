@@ -1,0 +1,39 @@
+# Written by packaging/homebrew/render.sh in beatdown's own repository. Change it there.
+class Beatdown < Formula
+  desc "Convert folders of audio files to MP3 or FLAC for DJ use in rekordbox"
+  homepage "https://github.com/MarkusBecerra/beatdown"
+  version "@VERSION@"
+  license all_of: ["MIT", "LGPL-2.0-only", "LGPL-2.1-or-later", "BSD-3-Clause", "curl", "Zlib", "Apache-2.0"]
+
+  on_macos do
+    url "@BASE_URL@/@NAME@-macos-universal.tar.gz"
+    sha256 "@SHA256_MACOS_UNIVERSAL@"
+
+    # YouTube links need yt-dlp, which brings Deno. Homebrew would compile Deno on an Intel Mac.
+    on_arm do
+      depends_on "yt-dlp"
+    end
+  end
+
+  on_linux do
+    depends_on "yt-dlp"
+
+    on_arm do
+      url "@BASE_URL@/@NAME@-linux-arm64.tar.gz"
+      sha256 "@SHA256_LINUX_ARM64@"
+    end
+    on_intel do
+      url "@BASE_URL@/@NAME@-linux-x86_64.tar.gz"
+      sha256 "@SHA256_LINUX_X86_64@"
+    end
+  end
+
+  def install
+    bin.install "beatdown"
+    pkgshare.install "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "licenses"
+  end
+
+  test do
+    assert_match "beatdown #{version}", shell_output("#{bin}/beatdown --version")
+  end
+end
