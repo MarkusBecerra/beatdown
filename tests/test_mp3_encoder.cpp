@@ -7,8 +7,13 @@
 #include "core/encoder.hpp"
 #include "core/mp3_encoder.hpp"
 #include "core/mp3_parse.hpp"
+#include "core/unicode.hpp"
 #include "core/verifier.hpp"
 #include "fixtures.hpp"
+
+extern "C" {
+#include <libavformat/avformat.h>
+}
 
 using namespace beatdown;
 using Catch::Matchers::ContainsSubstring;
@@ -116,6 +121,23 @@ TEST_CASE("LameEncoder writes ID3v2 tags including non-ASCII text") {
     REQUIRE(info.tags.track == "7");
     REQUIRE(info.tags.genre == "House");
     REQUIRE(info.tags.comment == "unreleased");
+}
+
+// Our own tag reader is lenient, so it can't tell whether other programs can read a tag. FFmpeg is
+// strict about UTF-16: it drops a comment whose description has no byte-order mark.
+TEST_CASE("LameEncoder writes a comment that FFmpeg can read") {
+    TempDir temp_dir;
+    Tags tags; tags.comment = "Café promo";
+    auto out = temp_dir.path / "a.mp3";
+    encode_and_parse(make_audio(temp_dir.path / "a.wav", {.seconds = 0.2}), out, {}, tags);
+
+    av_log_set_level(AV_LOG_QUIET);
+    AVFormatContext* context = nullptr;
+    REQUIRE(avformat_open_input(&context, path_to_utf8(out).c_str(), nullptr, nullptr) == 0);
+    const AVDictionaryEntry* entry = av_dict_get(context->metadata, "comment", nullptr, 0);
+    string comment = entry ? entry->value : "(no comment)";
+    avformat_close_input(&context);
+    REQUIRE(comment == "Café promo");
 }
 
 TEST_CASE("LameEncoder writes no tag block when there are no tags") {

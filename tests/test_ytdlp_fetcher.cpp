@@ -167,6 +167,8 @@ TEST_CASE("yt-dlp: errors are passed on without the boilerplate") {
     REQUIRE(error_for("[youtube] abc: Private video") == "[youtube] abc: Private video");
     REQUIRE(error_for("[soundcloud] 1: Broken (caused by <HTTPError 404>); please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out") ==
             "[soundcloud] 1: Broken (updating yt-dlp may fix this)");
+    REQUIRE(error_for("unable to download video data: HTTP Error 403: Forbidden") ==
+            "unable to download video data: HTTP Error 403: Forbidden (updating yt-dlp may fix this)");
     REQUIRE_THAT(error_for("[soundcloud] 1: Requested format is not available. Use --list-formats"), ContainsSubstring("subscription"));
     REQUIRE(error_for("x" + string(400, 'y')).size() == 300);
     REQUIRE(error_for(" ") == "yt-dlp exited with code 1");
