@@ -1,12 +1,13 @@
 #include "core/soundcloud.hpp"
+#include <ranges>
 #include "core/unicode.hpp"
 
 namespace beatdown {
 
 namespace {
 
-constexpr size_t kMaxText = 16 * 1024 * 1024;    // pages, scripts, playlists, API replies
-constexpr size_t kMaxPiece = 32 * 1024 * 1024;   // ten seconds of audio is about 200 KB
+constexpr size_t kMaxText = size_t{16} * 1024 * 1024;    // pages, scripts, playlists, API replies
+constexpr size_t kMaxPiece = size_t{32} * 1024 * 1024;   // ten seconds of audio is about 200 KB
 constexpr double kLengthToleranceSeconds = 1.0;  // playlist against track; they agreed within 1 ms when measured
 
 string describe(const HttpResponse& response) {
@@ -15,10 +16,8 @@ string describe(const HttpResponse& response) {
     return "SoundCloud answered with an error (HTTP " + to_string(response.status) + ")";
 }
 
-struct RemoveOnExit {
-    fs::path path;
-    ~RemoveOnExit() { error_code ignored_error; fs::remove(path, ignored_error); }
-};
+// Deletes a file when the unique_ptr holding it goes out of scope (a move-only scope guard).
+struct RemoveFile { void operator()(const fs::path* path) const { error_code ignored_error; fs::remove(*path, ignored_error); } };
 
 }  // namespace
 
@@ -36,8 +35,8 @@ bool SoundcloudFetcher::find_client_id(const string& refused, string& error) {
 
     // The id has been in the last script on the page, so that's where to look first.
     const vector<string> scripts = script_urls(page.body);
-    for (auto url = scripts.rbegin(); url != scripts.rend(); ++url) {
-        const HttpResponse script = get(*url, kMaxText);
+    for (const string& url : std::views::reverse(scripts)) {
+        const HttpResponse script = get(url, kMaxText);
         if (!script.ok()) continue;
         if (auto id = client_id_from_script(script.body); id && *id != refused) { client_id_ = *id; return true; }
     }
@@ -127,11 +126,12 @@ bool SoundcloudFetcher::save(const SoundcloudTrack& track, const fs::path& out, 
 
     error_code exists_error;
     if (fs::exists(fs::symlink_status(out, exists_error))) { error = "the file to download to already exists"; return false; }
-    RemoveOnExit part{out};
-    part.path += ".part";
-    if (!write_stream(*playlist, part.path, cancel, error)) return false;
+    fs::path part = out;
+    part += ".part";
+    unique_ptr<const fs::path, RemoveFile> remove_part{&part};   // after the rename there's nothing left to remove
+    if (!write_stream(*playlist, part, cancel, error)) return false;
     error_code rename_error;
-    fs::rename(part.path, out, rename_error);
+    fs::rename(part, out, rename_error);
     if (rename_error) { error = "can't rename the finished download: " + rename_error.message(); return false; }
     return true;
 }

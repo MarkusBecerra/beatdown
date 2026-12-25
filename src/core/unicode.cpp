@@ -141,6 +141,7 @@ string printable_line(string_view text) {
         unsigned char byte = static_cast<unsigned char>(clean[index]);
         // Bidirectional overrides (U+202A-U+202E, U+2066-U+2069) can make a name read as another one.
         const string_view here = string_view(clean).substr(index, 3);
+        // NOLINTNEXTLINE(misc-misleading-bidirectional): these are the characters being removed, spelled as bytes
         if ((here >= "\xE2\x80\xAA" && here <= "\xE2\x80\xAE") || (here >= "\xE2\x81\xA6" && here <= "\xE2\x81\xA9")) {
             index += 2;
             continue;

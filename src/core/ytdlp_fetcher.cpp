@@ -45,12 +45,13 @@ Tags tags_from_fields(const vector<string>& fields) {
     } else {
         string title = fields[kTitle].empty() ? fields[kId] : fields[kTitle];
         tags = tags_from_filename(title);
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access): tags_from_filename always sets the title
         if (!tags.artist || tags.artist->empty() || tags.title->empty()) {
             // "Name - Topic" is what YouTube calls the channels it makes for artists.
             string uploader = strip_suffixes(fields[kUploader], {" - Topic"});
             tags.title = title;
             tags.artist = artist.empty() ? uploader : artist;
-            if (tags.artist->empty()) tags.artist = nullopt;
+            if (tags.artist->empty()) tags.artist = nullopt;   // NOLINT(bugprone-unchecked-optional-access): set just above
         }
     }
     if (!fields[kAlbum].empty()) tags.album = fields[kAlbum];
@@ -113,12 +114,11 @@ string escape_template(const string& path) {
     return escaped;
 }
 
-// Deletes a folder and what is in it at the end of the scope.
-struct FolderRemover {
-    fs::path folder;
-    ~FolderRemover() {
+// Deletes a folder and what is in it when the unique_ptr holding it goes out of scope.
+struct RemoveFolder {
+    void operator()(const fs::path* folder) const {
         error_code ignored;
-        fs::remove_all(folder, ignored);
+        fs::remove_all(*folder, ignored);
     }
 };
 
@@ -177,7 +177,7 @@ public:
             error = "couldn't create a folder for the download: " + fs_error.message();
             return nullopt;
         }
-        FolderRemover remover{folder};
+        unique_ptr<const fs::path, RemoveFolder> remover{&folder};
         if (!run({"--output", escape_template(path_to_utf8(folder / "audio")) + ".%(ext)s"}, track.url, track.site, cancel, error))
             return nullopt;
 

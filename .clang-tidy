@@ -26,6 +26,7 @@ Checks: >
   modernize-use-std-numbers,
   performance-*,
   -performance-enum-size,
+  -performance-inefficient-string-concatenation,
   readability-container-contains,
   readability-named-parameter
 
@@ -38,6 +39,8 @@ Checks: >
 # misc-include-cleaner: core/std_names.hpp is an intentional umbrella header.
 # misc-use-anonymous-namespace: `static` for file-local functions is fine.
 # performance-enum-size: shrinking a three-value enum to uint8_t saves nothing here.
+# performance-inefficient-string-concatenation: flags any a + b + c inside a loop;
+#   the only hit builds one URL per retry, where the temporaries cost nothing.
 # cert-err33-c (not enabled): it flags every snprintf into a fixed buffer. The real
 #   fix is std::format, but Apple's libc++ won't format a double for a macOS 11
 #   deployment target, so that waits until the minimum macOS moves up.

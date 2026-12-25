@@ -17,14 +17,14 @@ struct Body {
     bool too_long = false;
 };
 
-size_t on_data(char* data, size_t, size_t size, void* user) {
+size_t on_data(char* data, size_t /*item_size, always 1*/, size_t size, void* user) {
     auto& body = *static_cast<Body*>(user);
     if (size > body.limit - body.bytes.size()) { body.too_long = true; return CURL_WRITEFUNC_ERROR; }
     body.bytes.append(data, size);
     return size;
 }
 
-int on_progress(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+int on_progress(void* user, curl_off_t /*dltotal*/, curl_off_t /*dlnow*/, curl_off_t /*ultotal*/, curl_off_t /*ulnow*/) {
     return static_cast<const atomic<bool>*>(user)->load() ? 1 : 0;
 }
 
