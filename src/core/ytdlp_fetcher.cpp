@@ -90,7 +90,10 @@ string describe_failure(const string& stderr_text, int exit_code) {
     }
     message.erase(std::min(message.find(" (caused by "), message.size()));   // says the same again, in Python
     message = utf8_prefix(message, kMaxBytes);
-    return unexpected ? message + " (updating yt-dlp may fix this)" : message;
+    // An outdated yt-dlp fails YouTube's JavaScript challenge with only a warning, and is then refused
+    // the audio with a 403.
+    bool refused = message.find("HTTP Error 403") != string::npos;
+    return unexpected || refused ? message + " (updating yt-dlp may fix this)" : message;
 }
 
 // yt-dlp settles for less with only a warning, so what the user can do about it is read from there.
