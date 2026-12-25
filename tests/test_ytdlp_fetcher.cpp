@@ -193,11 +193,14 @@ TEST_CASE("yt-dlp: a missing Deno or an outdated yt-dlp is reported with the com
         REQUIRE(track);
         REQUIRE_THAT(track->hint, ContainsSubstring(expected));
         REQUIRE_THAT(track->hint, ContainsSubstring(command));
-        ScopedEnv failing("FAKE_YT_DLP_ERROR", "[youtube] abc: Sign in to confirm you're not a bot");
-        REQUIRE_FALSE(setup.resolve(Site::YouTube));
-        REQUIRE_THAT(setup.error, ContainsSubstring("not a bot"));
-        REQUIRE_THAT(setup.error, ContainsSubstring(expected));
-        REQUIRE_THAT(setup.error, ContainsSubstring(command));
+        REQUIRE_THAT(track->hint, ContainsSubstring(FAKE_YT_DLP));   // which copy, as there may be several
+        for (const char* message : {"[youtube] abc: Sign in to confirm you're not a bot", "[youtube] abc: Requested format is not available", " "}) {
+            ScopedEnv failing("FAKE_YT_DLP_ERROR", message);
+            REQUIRE_FALSE(setup.resolve(Site::YouTube));
+            INFO(setup.error);
+            REQUIRE_THAT(setup.error, ContainsSubstring(track->hint));
+            REQUIRE_THAT(setup.error, !ContainsSubstring("subscription"));
+        }
     };
     check("[youtube] No supported JavaScript runtime could be found. Only deno is enabled by default", "couldn't find Deno");
     check("[youtube] abc: n challenge solving failed: Some formats may be missing.", "looks out of date");

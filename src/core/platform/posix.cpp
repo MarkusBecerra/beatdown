@@ -56,12 +56,13 @@ optional<fs::path> find_program(string_view name) {
 }
 
 const char* yt_dlp_install_command() {
-#ifdef __APPLE__
+#if defined(__APPLE__) && defined(__aarch64__)
     // Without "brew update", Homebrew can install an old version from its outdated list.
     return "brew update && brew install yt-dlp";
 #else
-    // Distributions' own packages are often too old for YouTube. --force also updates.
-    return "pipx install --force \"yt-dlp[default,deno]\"";
+    // Distributions' own packages are often too old for YouTube, and so is the Python in some of them;
+    // uv brings its own. On an Intel Mac, Homebrew would have to compile Deno.
+    return "uv tool install --python 3.13 --upgrade \"yt-dlp[default,deno]\"";
 #endif
 }
 
