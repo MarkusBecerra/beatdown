@@ -60,7 +60,7 @@ One command installs yt-dlp and Deno, which yt-dlp needs for YouTube. Run it aga
 |---|---|
 | macOS | `brew update && brew install yt-dlp` |
 | Windows | `winget install yt-dlp.yt-dlp` |
-| Linux | `uv tool install --python 3.13 --upgrade "yt-dlp[default,deno]"` |
+| Linux | `uv tool install --force --python 3.13 --upgrade "yt-dlp[default,deno]"` |
 
 The macOS command needs [Homebrew](https://brew.sh). The Linux one needs [uv](https://docs.astral.sh/uv/getting-started/installation/), and is also the one to use on an Intel Mac or macOS 14 and older. Open a new terminal afterwards. If beatdown still can't find yt-dlp after the uv command, run `uv tool update-shell` and open another.
 

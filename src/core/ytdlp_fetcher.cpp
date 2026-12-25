@@ -89,10 +89,11 @@ string describe_failure(const string& stderr_text, int exit_code, const fs::path
     for (string line; std::getline(lines, line);)
         if (line.starts_with(kMarker)) message = line.substr(kMarker.size());
     message = printable_line(message);
-    const string advice = setup_advice(stderr_text, program);
-    if (message.empty()) return "yt-dlp exited with code " + to_string(exit_code) + (advice.empty() ? "" : "\n" + advice);
+    string advice = setup_advice(stderr_text, program);
+    if (!advice.empty()) advice = "\n" + advice;
+    if (message.empty()) return "yt-dlp exited with code " + to_string(exit_code) + advice;
     if (message.find("Requested format is not available") != string::npos)
-        return "there is no full-length audio to download" + (advice.empty() ? "; the track may need a subscription" : "\n" + advice);
+        return "there is no full-length audio to download; the track may need a subscription" + advice;
 
     if (message.find("DRM protected") != string::npos) return "this track is copy-protected (DRM), so beatdown can't download it";
 
@@ -109,7 +110,7 @@ string describe_failure(const string& stderr_text, int exit_code, const fs::path
     // An outdated yt-dlp fails YouTube's JavaScript challenge with only a warning, and is then refused
     // the audio with a 403.
     bool refused = message.find("HTTP Error 403") != string::npos;
-    if (!advice.empty()) return message + "\n" + advice;
+    if (!advice.empty()) return message + advice;
     if (unexpected || refused) message += string(" (updating yt-dlp may fix this: ") + platform::yt_dlp_install_command() + ")";
     return message;
 }

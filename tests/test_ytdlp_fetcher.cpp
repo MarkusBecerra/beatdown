@@ -199,7 +199,6 @@ TEST_CASE("yt-dlp: a missing Deno or an outdated yt-dlp is reported with the com
             REQUIRE_FALSE(setup.resolve(Site::YouTube));
             INFO(setup.error);
             REQUIRE_THAT(setup.error, ContainsSubstring(track->hint));
-            REQUIRE_THAT(setup.error, !ContainsSubstring("subscription"));
         }
     };
     check("[youtube] No supported JavaScript runtime could be found. Only deno is enabled by default", "couldn't find Deno");

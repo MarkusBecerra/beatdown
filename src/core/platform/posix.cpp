@@ -61,8 +61,8 @@ const char* yt_dlp_install_command() {
     return "brew update && brew install yt-dlp";
 #else
     // Distributions' own packages are often too old for YouTube, and so is the Python in some of them;
-    // uv brings its own. On an Intel Mac, Homebrew would have to compile Deno.
-    return "uv tool install --python 3.13 --upgrade \"yt-dlp[default,deno]\"";
+    // uv brings its own. --force replaces a copy that pipx installed. On an Intel Mac, Homebrew would have to compile Deno.
+    return "uv tool install --force --python 3.13 --upgrade \"yt-dlp[default,deno]\"";
 #endif
 }
 
