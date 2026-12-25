@@ -11,7 +11,9 @@ beatdown <source> <destination> [options]
                     or a YouTube or SoundCloud link
   <destination>     folder to write into; its last component is created if missing
 
-  --format mp3|flac output format (default: mp3, 320 kbps CBR; flac is lossless)
+  --format mp3|flac|m4a
+                    output format (default: mp3, 320 kbps CBR; flac is lossless;
+                    m4a is for links only and keeps the site's own AAC audio)
   --bitrate KBPS    MP3 CBR bitrate: 128, 160, 192, 224, 256 or 320 (default: 320)
   --vbr N           MP3 VBR at LAME quality N: 0 (best) to 3, or 5 to 8 (instead of --bitrate)
   --jobs N          parallel encodes (default: all hardware threads)
@@ -19,9 +21,13 @@ beatdown <source> <destination> [options]
   --no-recursive    only the top level of <source>
   --tag-from-name   derive Artist/Title from "Artist - Title" filenames when untagged
   --strip-suffix S  drop trailing text S from the derived Title (repeatable)
-  --yt-dlp PATH     the yt-dlp program that downloads links (default: the one on PATH)
+  --use-yt-dlp      download SoundCloud links with yt-dlp too, instead of
+                    beatdown's own downloader
+  --yt-dlp PATH     where the yt-dlp program is (default: the one on PATH);
+                    implies --use-yt-dlp
   --cookies-from-browser NAME
                     download links signed in as you are in that browser, e.g. firefox
+                    (through yt-dlp)
   --dry-run         show the plan, write nothing
   --quiet / --verbose
   --version / --help
@@ -78,13 +84,15 @@ beatdown "https://www.youtube.com/watch?v=..." ~/Music/Edits --format flac
 
 One link is one track. Playlists, sets, channels and profiles aren't supported yet; a video link that also mentions a playlist gives you just the video.
 
-**What you need.** [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) on your `PATH`, or `--yt-dlp PATH`. For YouTube, yt-dlp may also want [Deno](https://github.com/yt-dlp/yt-dlp/wiki/EJS). The sites change often, so if links stop working, update yt-dlp first.
+**What you need.** Nothing for SoundCloud: beatdown downloads it itself. YouTube needs [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) on your `PATH`, or `--yt-dlp PATH`. yt-dlp may also want [Deno](https://github.com/yt-dlp/yt-dlp/wiki/EJS). YouTube changes often, so if its links stop working, update yt-dlp first. If SoundCloud links stop working, add `--use-yt-dlp` to download them with yt-dlp instead.
 
-**What you get.** beatdown takes the best audio the site offers and never lets yt-dlp convert it. On YouTube that's usually Opus at about 128 kbps. On SoundCloud it's the file the artist uploaded if they turned downloads on, otherwise the stream, usually AAC at about 160 kbps. Thirty-second previews and copy-protected tracks are refused.
+**What you get.** beatdown takes the best audio the site offers and saves it as served. On YouTube that's usually Opus at about 128 kbps. On SoundCloud it's the stream, usually AAC at about 160 kbps. Thirty-second previews and copy-protected tracks are refused.
 
-**MP3 or FLAC.** A FLAC holds the audio as the site sent it. The one change is that peaks over full scale, which lossy streams of loud tracks can have, are clipped, as they would be on playback. An MP3 is compressed a second time and loses a little more. Neither can bring back what the site already threw away.
+**MP3, FLAC or M4A.** MP3 is the default. A FLAC holds the audio as the site sent it. The one change is that peaks over full scale, which lossy streams of loud tracks can have, are clipped, as they would be on playback. An MP3 is compressed a second time and loses a little more. None of them can bring back what the site already threw away.
 
-**Signing in.** Some things are only there for signed-in users: many artists' original files on SoundCloud, and the higher bitrates that come with Go+ and YouTube Premium. `--cookies-from-browser firefox` lets yt-dlp use the sign-in from your browser. beatdown passes the name on and never looks at the cookies itself.
+`--format m4a` copies the site's AAC audio into an ordinary `.m4a` file without compressing it again. That gives the smallest file with nothing more lost. It always takes the AAC stream, even if the site also has Opus or the artist's original file. SoundCloud streams AAC at about 160 kbps, and YouTube usually has AAC at about 128 kbps. If a link has no AAC, beatdown says so and stops; use MP3 or FLAC for that one. Files and folders on your computer can't be converted to M4A.
+
+**Signing in.** Some things are only there for signed-in users: many artists' original files on SoundCloud, and the higher bitrates that come with Go+ and YouTube Premium. `--cookies-from-browser firefox` lets yt-dlp use the sign-in from your browser, so with this option SoundCloud links go through yt-dlp too. beatdown passes the name on and never looks at the cookies itself.
 
 **Names and tags.** The file is called "Artist - Title", from what the site says, and tagged the same way. If that file is already in the destination, the link is skipped without downloading. `--dry-run` looks the track up and shows what it would do.
 

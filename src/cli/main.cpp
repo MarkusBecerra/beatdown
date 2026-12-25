@@ -1,9 +1,11 @@
 #include <CLI/CLI.hpp>
+#include "core/curl_client.hpp"
 #include "core/link_runner.hpp"
 #include "core/options.hpp"
 #include "core/platform/platform.hpp"
 #include "core/report.hpp"
 #include "core/runner.hpp"
+#include "core/soundcloud.hpp"
 #include "core/unicode.hpp"
 #include "core/version.hpp"
 #include "core/ytdlp_fetcher.hpp"
@@ -40,22 +42,31 @@ static fs::path expand_tilde(const string& raw_path) {
 static atomic<bool> g_cancel{false};
 
 // A link instead of a folder: everything run() doesn't need to know about, then run_link().
-static int convert_link(const beatdown::Options& options, const string& url, const string& yt_dlp, const string& cookies_from_browser,
-                        beatdown::Reporter& reporter) {
+static int convert_link(const beatdown::Options& options, const string& url, bool use_yt_dlp, const string& yt_dlp,
+                        const string& cookies_from_browser, beatdown::Reporter& reporter) {
     string error;
     optional<beatdown::Site> site = beatdown::parse_link(url, error);
     if (!site) { reporter.error(error); return 2; }
+    // yt-dlp is the one that can sign in, and saying where it is counts as asking for it.
+    if (*site == beatdown::Site::SoundCloud && !use_yt_dlp && yt_dlp.empty() && cookies_from_browser.empty()) {
+        auto scratch = beatdown::ScratchFolder::create(error);
+        if (!scratch) { reporter.error(error); return 1; }
+        beatdown::CurlClient http(g_cancel, beatdown::is_soundcloud_url);
+        beatdown::SoundcloudFetcher fetcher(http);
+        return beatdown::run_link(options, url, *site, fetcher, *scratch, reporter, g_cancel);
+    }
     std::error_code fs_error;
     optional<fs::path> program = yt_dlp.empty() ? beatdown::platform::find_program("yt-dlp") : fs::absolute(expand_tilde(yt_dlp), fs_error);
     if (!program || !fs::is_regular_file(*program, fs_error)) {
-        reporter.error(yt_dlp.empty() ? "links need yt-dlp, a separate free program, and it isn't on your PATH. "
+        reporter.error(yt_dlp.empty() ? "this link needs yt-dlp, a separate free program, and it isn't on your PATH. "
                                         "See https://github.com/yt-dlp/yt-dlp/wiki/Installation, or say where it is with --yt-dlp PATH"
                                       : "there is no yt-dlp program at " + yt_dlp);
         return 2;
     }
     auto scratch = beatdown::ScratchFolder::create(error);
     if (!scratch) { reporter.error(error); return 1; }
-    auto fetcher = beatdown::make_ytdlp_fetcher(*program, cookies_from_browser, scratch->path());
+    auto fetcher = beatdown::make_ytdlp_fetcher(*program, cookies_from_browser, scratch->path(),
+                                                 options.encode.format == beatdown::Format::M4a);
     return beatdown::run_link(options, url, *site, *fetcher, *scratch, reporter, g_cancel);
 }
 
@@ -72,12 +83,12 @@ int main(int argc, char** argv) try {
     beatdown::Options options;
     string source, destination, format = "mp3", yt_dlp, cookies_from_browser;
     int vbr = -1;
-    bool no_recursive = false;
+    bool no_recursive = false, use_yt_dlp = false;
 
     app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link")->required();
     app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing")->required();
-    app.add_option("--format", format, "Output format: mp3 (320 kbps CBR) or flac (lossless)")
-        ->check(CLI::IsMember({"mp3", "flac"}))->default_str("mp3");
+    app.add_option("--format", format, "Output format: mp3 (320 kbps CBR), flac (lossless) or, for links only, m4a (the site's own AAC, not re-encoded)")
+        ->check(CLI::IsMember({"mp3", "flac", "m4a"}))->default_str("mp3");
     // Task 18 fix round 2: restricted to the settings the content verifier can certify soundly.
     // Below 128 kbps CBR, LAME omits its own Info/LAME tag when it won't fit in one CBR frame, so
     // mpg123 has no gapless data and returns the whole (longer, padded) stream, which always
@@ -101,7 +112,8 @@ int main(int argc, char** argv) try {
     // "--strip-suffix Y" would fail to parse with "At most 1 required but received 2" instead of
     // appending a second entry.
     app.add_option("--strip-suffix", options.strip_suffixes, "Drop trailing text from the derived Title (repeatable)")->allow_extra_args(false);
-    app.add_option("--yt-dlp", yt_dlp, "The yt-dlp program that downloads links (default: the one on your PATH)");
+    app.add_flag("--use-yt-dlp", use_yt_dlp, "Download SoundCloud links with yt-dlp too, instead of beatdown's own downloader");
+    app.add_option("--yt-dlp", yt_dlp, "Where the yt-dlp program is (default: the one on your PATH); implies --use-yt-dlp");
     app.add_option("--cookies-from-browser", cookies_from_browser, "Download links signed in as you are in this browser, e.g. firefox (passed on to yt-dlp)");
     app.add_flag("--dry-run", options.dry_run, "Show the plan, write nothing");
     auto* quiet = app.add_flag("--quiet", options.quiet, "Only the summary and failures");
@@ -120,13 +132,17 @@ int main(int argc, char** argv) try {
     }
 
     options.destination = expand_tilde(destination);
-    options.encode.format = format == "flac" ? beatdown::Format::Flac : beatdown::Format::Mp3;
+    options.encode.format = format == "flac" ? beatdown::Format::Flac : format == "m4a" ? beatdown::Format::M4a : beatdown::Format::Mp3;
     if (vbr >= 0) options.encode.vbr = vbr;
     options.recursive = !no_recursive;
 
     beatdown::platform::install_interrupt_handler(g_cancel);
     beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
-    if (beatdown::is_url(source)) return convert_link(options, source, yt_dlp, cookies_from_browser, reporter);
+    if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
+    if (options.encode.format == beatdown::Format::M4a) {
+        reporter.error("--format m4a only works with a YouTube or SoundCloud link; use mp3 or flac for files");
+        return 2;
+    }
     options.source = expand_tilde(source);
     return beatdown::run(options, reporter, g_cancel);
 } catch (const exception& caught) {

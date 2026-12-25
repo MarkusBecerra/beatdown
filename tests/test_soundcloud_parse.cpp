@@ -41,7 +41,7 @@ TEST_CASE("canonical_track_link refuses links that aren't one SoundCloud track")
 }
 
 TEST_CASE("canonical_short_link accepts the phone app's share links and nothing else") {
-    for (const char* link : {"on.soundcloud.com/AbC1", "https://on.soundcloud.com/AbC1", "on.soundcloud.com/AbC1?u=https://evil.com/x"})
+    for (const char* link : {"on.soundcloud.com/AbC1", "https://on.soundcloud.com/AbC1", "on.soundcloud.com/AbC1/", "on.soundcloud.com/AbC1?u=https://evil.com/x"})
         REQUIRE(canonical_short_link(link) == "https://on.soundcloud.com/AbC1");
     for (const char* link : {"on.soundcloud.com", "on.soundcloud.com/a/b", "https://evil.com/on.soundcloud.com/a", "https://soundcloud.com/a"}) {
         CAPTURE(link);
@@ -97,6 +97,21 @@ TEST_CASE("parse_soundcloud_track prefers the credited artist and falls back to 
     REQUIRE(track->tags.artist == "A B");
     REQUIRE_FALSE(track->tags.genre);
     REQUIRE(parse_soundcloud_track(track_json(stream("aac_160k"), R"("publisher_metadata":null,)"), error)->tags.artist == "DJ");
+}
+
+TEST_CASE("parse_soundcloud_track reads the artist out of an Artist - Title title") {
+    string error;
+    auto tags = [&](string title, const string& artist) {
+        string json = track_json(stream("aac_160k"), R"("publisher_metadata":{"artist":")" + artist + "\"},");
+        json.replace(json.find("Song (Edit)"), 11, title);
+        return parse_soundcloud_track(json, error)->tags;
+    };
+    REQUIRE(tags("Drake - Hotline (DJ Edit)", "").artist == "Drake");
+    REQUIRE(tags("Drake - Hotline (DJ Edit)", "").title == "Hotline (DJ Edit)");
+    REQUIRE(tags("Drake - Hotline", "Drake").title == "Hotline");
+    REQUIRE(tags("Drake - Hotline", "Drake x DJ").title == "Drake - Hotline");
+    REQUIRE(tags(" - Hotline", "").artist == "DJ");
+    REQUIRE(tags("a\\u001b]0;x\\u0007\\u009bb", "").title->find_first_of("\x1b\x07\x9b") == string::npos);
 }
 
 TEST_CASE("parse_soundcloud_track says why a track can't be saved") {
@@ -165,4 +180,10 @@ TEST_CASE("has_mp4_boxes needs whole boxes of every required type") {
 TEST_CASE("url_encode escapes everything with a meaning in a URL") {
     REQUIRE(url_encode("https://a.b/c-d_e~f?g=h&i") == "https%3A%2F%2Fa.b%2Fc-d_e~f%3Fg%3Dh%26i");
     REQUIRE(url_encode("\xC3\xA9") == "%C3%A9");
+}
+
+TEST_CASE("parse_soundcloud_track keeps terminal escapes out of its error") {
+    string error;
+    REQUIRE_FALSE(parse_soundcloud_track(R"({"kind":"\u001b[2Jplaylist"})", error));
+    REQUIRE(error.find('\x1b') == string::npos);
 }

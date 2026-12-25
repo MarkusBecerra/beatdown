@@ -35,12 +35,13 @@ string verify_mp3(const fs::path& out, const EncodeSettings& settings, const Aud
     return "";
 }
 
-string verify_flac(const fs::path& out, const AudioInfo& source_info) {
+// For the formats that keep every sample: the output has the source's exact shape.
+static string verify_same_shape(const fs::path& out, const AudioInfo& source_info, const string& format_name) {
     error_code fs_error;
     if (!fs::exists(out, fs_error)) return "output missing";
     string error_message;
     auto decoder = Decoder::open(out, error_message);
-    if (!decoder) return "output is not a readable FLAC: " + error_message;
+    if (!decoder) return "output is not a readable " + format_name + ": " + error_message;
     const AudioInfo& output_info = decoder->info();
     if (output_info.channels != source_info.channels)
         return "channels " + to_string(output_info.channels) + ", expected " + to_string(source_info.channels);
@@ -51,8 +52,16 @@ string verify_flac(const fs::path& out, const AudioInfo& source_info) {
     return "";
 }
 
+string verify_flac(const fs::path& out, const AudioInfo& source_info) { return verify_same_shape(out, source_info, "FLAC"); }
+string verify_m4a(const fs::path& out, const AudioInfo& source_info) { return verify_same_shape(out, source_info, "M4A"); }
+
 string verify_output(const fs::path& out, const EncodeSettings& settings, const AudioInfo& source_info) {
-    return settings.format == Format::Flac ? verify_flac(out, source_info) : verify_mp3(out, settings, source_info);
+    switch (settings.format) {
+        case Format::Flac: return verify_flac(out, source_info);
+        case Format::M4a: return verify_m4a(out, source_info);
+        case Format::Mp3: break;
+    }
+    return verify_mp3(out, settings, source_info);
 }
 
 }  // namespace beatdown

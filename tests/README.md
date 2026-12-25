@@ -20,7 +20,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 - **No binary test files are checked in.** Every audio file a test needs is generated at test time, in a fresh temporary folder, from a few parameters. This keeps the repository small and makes each test's input visible in its own code.
 - **One file per module.** `test_x.cpp` tests `src/core/x.cpp`; `test_cli.cpp` tests the executable.
 - **One `TEST_CASE` per behaviour**, named as a sentence describing that behaviour.
-- **Tests exercise the real libraries.** Almost nothing is mocked: an MP3 test really encodes with LAME and really decodes the result. The SoundCloud tests answer the network requests themselves, so the suite never goes online. The other exceptions are the runner tests, which can swap in a fake per-file conversion function and a recording reporter. Those two are hooks the engine exposes for exactly this.
+- **Tests exercise the real libraries.** Almost nothing is mocked: an MP3 test really encodes with LAME and really decodes the result. The SoundCloud tests answer the network requests themselves, and the libcurl tests talk to a server on this machine, so the suite never goes online. The other exceptions are the runner tests, which can swap in a fake per-file conversion function and a recording reporter. Those two are hooks the engine exposes for exactly this.
 - **The CLI tests run the real `beatdown` executable** as a separate process and check its exit code and output. CMake passes its path in as `BEATDOWN_BIN` and builds it before the tests.
 - **Environment-dependent checks adapt rather than fail.** Tests that need to create symlinks `SKIP` where the OS doesn't allow it (e.g. Windows without Developer Mode). Assertions about Unicode-normalization twins apply only where the filesystem really treats the two names as one file (macOS APFS, not Linux ext4).
 
@@ -52,6 +52,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 | `test_m4a_decoder.cpp` | The FFmpeg decoder: recognising MP4 by content, bit-exact ALAC (16/24-bit, 6-channel), AAC level, exact length and sample alignment at several rates, tags, file layouts and names, refusing other codecs, damaged and truncated files (cut mid-packet and between packets), a packet that decodes to the wrong length, and rewinding. |
 | `test_mp3_encoder.cpp` | LAME: the sample-rate rule, CBR and VBR settings, refusing settings LAME would silently change, low and high sample rates, mono and float input, ID3 tags (including non-ASCII, and a comment FFmpeg can read), cancellation, and refusing more than two channels. |
 | `test_flac_encoder.cpp` | FLAC output: bit-exact 16/24-bit, float and 32-bit sources written as 24-bit with the same audio, tags, 96 kHz, cancellation. |
+| `test_m4a_writer.cpp` | M4A output: the compressed audio byte for byte and the decoded length exact, from plain and fragmented files; index in front, tags, refusing other codecs, cancellation, and both checks failing on a file that differs. |
 | `test_verifier.cpp` | The header checks: good CBR and VBR MP3s pass; wrong bitrate, truncation, wrong duration, a missing or tiny file, and FLAC frame-count mismatches fail. |
 | `test_content_check.cpp` | The audio checks, with synthetic material chosen to trip them: good MP3 and FLAC encodes pass; silence, wrong level and wrong content fail. Also high and low sample rates, near-silent channels, decoded-peak reporting (including a hard-clipped square wave that decodes above 0 dBFS), float sources over full scale, truncated MP3s, and "bright" material (white noise, high-passed risers and hi-hats) that an earlier design wrongly rejected. |
 | `test_mp3_parse.cpp` | The MP3 frame walker: frame counting and duration, a leading ID3 tag, the Info/Xing frame (with and without CRC), mixed bitrates, trailing garbage, empty or non-MP3 files. |
@@ -64,6 +65,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 | `test_platform.cpp` | File identity: the same file under two spellings matches, different files don't, a missing file has none. |
 | `test_soundcloud_parse.cpp` | Reading SoundCloud's links, pages, API replies and playlists: the ways people paste a link, picking the best stream, why a track is refused, malformed input, and never trusting another host. |
 | `test_soundcloud.cpp` | `SoundcloudFetcher` against canned responses: a stream saved byte for byte and decoded, client id renewal, short links, error messages, and no file left after a failure or cancellation. |
+| `test_curl_client.cpp` | The real network client against a small web server on this machine (`http_server.{hpp,cpp}`): replies, redirects allowed and refused, size limits, cut-off replies, retries and cancelling. |
 | `test_version.cpp` | The version string matches the project version. |
 
 ## Things to know

@@ -1,4 +1,5 @@
 #include "core/soundcloud.hpp"
+#include "core/unicode.hpp"
 
 namespace beatdown {
 
@@ -61,7 +62,34 @@ HttpResponse SoundcloudFetcher::api_get(const string& url, const string& query, 
     return response;
 }
 
-optional<SoundcloudTrack> SoundcloudFetcher::resolve(const string& link, string& error) {
+optional<RemoteTrack> SoundcloudFetcher::resolve(const string& url, Site site, const atomic<bool>& cancel, string& error) {
+    if (cancel) { error = "cancelled"; return nullopt; }
+    auto found = look_up(url, error);
+    if (!found) return nullopt;
+    RemoteTrack track;
+    track.url = url;
+    track.site = site;
+    track.id = found->id;
+    track.tags = found->tags;
+    if (!track.tags.title) track.tags.title = "SoundCloud track " + found->id;
+    track.seconds = found->seconds;
+    track.codec = "aac";
+    track.kbps = found->kbps;
+    if (found->has_original)
+        track.hint = "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in, and --format mp3 or flac. That needs yt-dlp.";
+    found_url_ = url;
+    found_ = std::move(*found);
+    return track;
+}
+
+optional<fs::path> SoundcloudFetcher::fetch(const RemoteTrack& track, const fs::path& dir, const string& stem,
+                                            const atomic<bool>& cancel, string& error) {
+    if (track.url != found_url_ && !resolve(track.url, track.site, cancel, error)) return nullopt;
+    fs::path out = dir / path_from_utf8(stem + ".m4a");
+    return save(found_, out, cancel, error) ? optional(out) : nullopt;
+}
+
+optional<SoundcloudTrack> SoundcloudFetcher::look_up(const string& link, string& error) {
     auto canonical = canonical_track_link(link);
     if (auto short_link = canonical_short_link(link); short_link && !canonical) {
         const HttpResponse target = get(*short_link, kMaxText);
@@ -76,7 +104,7 @@ optional<SoundcloudTrack> SoundcloudFetcher::resolve(const string& link, string&
     return parse_soundcloud_track(reply.body, error);
 }
 
-bool SoundcloudFetcher::fetch(const SoundcloudTrack& track, const fs::path& out, const atomic<bool>& cancel, string& error) {
+bool SoundcloudFetcher::save(const SoundcloudTrack& track, const fs::path& out, const atomic<bool>& cancel, string& error) {
     string query;
     if (!track.authorization.empty()) query += "track_authorization=" + url_encode(track.authorization) + "&";
     if (!track.secret_token.empty()) query += "secret_token=" + url_encode(track.secret_token) + "&";
