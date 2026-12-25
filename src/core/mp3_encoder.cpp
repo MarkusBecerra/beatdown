@@ -74,8 +74,12 @@ string LameEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
         set_text(lame, "TRCK", tags.track);
         set_text(lame, "TCON", tags.genre);
         if (tags.comment && !tags.comment->empty()) {
+            // Given no description, LAME writes an empty one without the byte-order mark ID3v2 requires,
+            // and strict readers such as FFmpeg then drop the comment. An empty string with a mark fixes it.
+            u16string description = utf16_with_bom("");
             u16string units = utf16_with_bom(*tags.comment);
-            id3tag_set_comment_utf16(lame, nullptr, nullptr, reinterpret_cast<const unsigned short*>(units.c_str()));
+            id3tag_set_comment_utf16(lame, nullptr, reinterpret_cast<const unsigned short*>(description.c_str()),
+                                     reinterpret_cast<const unsigned short*>(units.c_str()));
         }
     } else {
         lame_set_write_id3tag_automatic(lame, 0);
