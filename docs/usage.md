@@ -11,7 +11,9 @@ beatdown <source> <destination> [options]
                     or a YouTube or SoundCloud link
   <destination>     folder to write into; its last component is created if missing
 
-  --format mp3|flac output format (default: mp3, 320 kbps CBR; flac is lossless)
+  --format mp3|flac|m4a
+                    output format (default: mp3, 320 kbps CBR; flac is lossless;
+                    m4a is for links only and keeps the site's own AAC audio)
   --bitrate KBPS    MP3 CBR bitrate: 128, 160, 192, 224, 256 or 320 (default: 320)
   --vbr N           MP3 VBR at LAME quality N: 0 (best) to 3, or 5 to 8 (instead of --bitrate)
   --jobs N          parallel encodes (default: all hardware threads)
@@ -86,7 +88,9 @@ One link is one track. Playlists, sets, channels and profiles aren't supported y
 
 **What you get.** beatdown takes the best audio the site offers and saves it as served. On YouTube that's usually Opus at about 128 kbps. On SoundCloud it's the stream, usually AAC at about 160 kbps. Thirty-second previews and copy-protected tracks are refused.
 
-**MP3 or FLAC.** A FLAC holds the audio as the site sent it. The one change is that peaks over full scale, which lossy streams of loud tracks can have, are clipped, as they would be on playback. An MP3 is compressed a second time and loses a little more. Neither can bring back what the site already threw away.
+**MP3, FLAC or M4A.** MP3 is the default. A FLAC holds the audio as the site sent it. The one change is that peaks over full scale, which lossy streams of loud tracks can have, are clipped, as they would be on playback. An MP3 is compressed a second time and loses a little more. None of them can bring back what the site already threw away.
+
+`--format m4a` copies the site's AAC audio into an ordinary `.m4a` file without compressing it again. That gives the smallest file with nothing more lost. It always takes the AAC stream, even if the site also has Opus or the artist's original file. SoundCloud streams AAC at about 160 kbps, and YouTube usually has AAC at about 128 kbps. If a link has no AAC, beatdown says so and stops; use MP3 or FLAC for that one. Files and folders on your computer can't be converted to M4A.
 
 **Signing in.** Some things are only there for signed-in users: many artists' original files on SoundCloud, and the higher bitrates that come with Go+ and YouTube Premium. `--cookies-from-browser firefox` lets yt-dlp use the sign-in from your browser, so with this option SoundCloud links go through yt-dlp too. beatdown passes the name on and never looks at the cookies itself.
 

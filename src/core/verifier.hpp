@@ -10,6 +10,7 @@ namespace beatdown {
 // on success, else a human-readable reason for the mismatch.
 string verify_mp3(const fs::path& out, const EncodeSettings& settings, const AudioInfo& source);
 string verify_flac(const fs::path& out, const AudioInfo& source);
+string verify_m4a(const fs::path& out, const AudioInfo& source);
 string verify_output(const fs::path& out, const EncodeSettings& settings, const AudioInfo& source);
 
 }  // namespace beatdown

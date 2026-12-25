@@ -26,12 +26,12 @@ struct Setup {
     string error;
     unique_ptr<Fetcher> fetcher;
 
-    explicit Setup(string_view info = "", const string& cookies = "") {
+    explicit Setup(string_view info = "", const string& cookies = "", bool aac_only = false) {
         fs::create_directories(work_dir);
         fs::create_directories(music);
         write_bytes(temp_dir.path / "info.txt", info);
         write_bytes(temp_dir.path / "audio.opus", "audio bytes");
-        fetcher = make_ytdlp_fetcher(path_from_utf8(FAKE_YT_DLP), cookies, work_dir);
+        fetcher = make_ytdlp_fetcher(path_from_utf8(FAKE_YT_DLP), cookies, work_dir, aac_only);
     }
     optional<RemoteTrack> resolve(Site site = Site::SoundCloud) { return fetcher->resolve(kUrl, site, cancel, error); }
     optional<fs::path> fetch(const string& stem) {
@@ -207,4 +207,17 @@ TEST_CASE("yt-dlp: gets the link as https and without its fragment") {
     Setup setup("id=1\ntitle=x\n");
     REQUIRE(setup.fetcher->resolve("HTTP://soundcloud.com/a/b?x=1#__youtubedl_smuggle=y", Site::SoundCloud, setup.cancel, setup.error));
     REQUIRE_THAT(read_file(setup.args_log), EndsWith("\n--\nhttps://soundcloud.com/a/b?x=1\n\n"));
+}
+
+TEST_CASE("yt-dlp: only asks for AAC when told to, and says so when there is none") {
+    for (Site site : {Site::YouTube, Site::SoundCloud}) {
+        Setup any("title=x\n"), aac("title=x\n", "", true);
+        REQUIRE(any.resolve(site));
+        REQUIRE_THAT(read_file(any.args_log), !ContainsSubstring("mp4a"));
+        REQUIRE(aac.resolve(site));
+        REQUIRE_THAT(read_file(aac.args_log), ContainsSubstring("bestaudio[acodec^=mp4a]["));
+        ScopedEnv failure("FAKE_YT_DLP_ERROR", "Requested format is not available. Use --list-formats");
+        REQUIRE_FALSE(aac.resolve(site));
+        REQUIRE_THAT(aac.error, ContainsSubstring("no full-length AAC audio"));
+    }
 }

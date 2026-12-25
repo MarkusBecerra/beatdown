@@ -42,7 +42,8 @@ string quality_warning(const RemoteTrack& track, Format format) {
     if (track.kbps > 0) details += (details.empty() ? "about " : ", about ") + to_string(track.kbps) + " kbps";
     string warning = string("Warning: this is lossy audio from ") + site + (details.empty() ? "" : " (" + details + ")") +
                      ". It won't sound as good as a WAV or FLAC of the same track.";
-    if (format == Format::Mp3) warning += " An MP3 compresses it a second time; --format flac doesn't.";
+    if (format == Format::Mp3) warning += " An MP3 compresses it a second time; --format flac or m4a doesn't.";
+    if (format == Format::M4a) warning += " The M4A keeps it exactly as the site sent it.";
     if (!track.hint.empty()) warning += "\n" + track.hint;
     return warning;
 }
@@ -87,7 +88,8 @@ int run_link(const Options& options, const string& url, Site site, Fetcher& fetc
     guess.sample_rate = 48000;
     guess.bits = 32;
     guess.frames = static_cast<int64_t>(track->seconds * guess.sample_rate);
-    const int64_t estimate = estimate_output_bytes(guess, options.encode);
+    const bool copied = options.encode.format == Format::M4a && job.source_bytes > 0;   // so the size is known
+    const int64_t estimate = copied ? job.source_bytes : estimate_output_bytes(guess, options.encode);
     if (!exists && !has_free_space(link_options, estimate, reporter)) return 1;
     if (exists || options.dry_run) {
         Plan plan;

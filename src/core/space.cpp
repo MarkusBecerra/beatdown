@@ -5,6 +5,7 @@ namespace beatdown {
 
 int64_t estimate_output_bytes(const AudioInfo& info, const EncodeSettings& settings) {
     if (settings.format == Format::Flac) return static_cast<int64_t>(0.7 * static_cast<double>(info.pcm_bytes()));
+    if (settings.format == Format::M4a) return static_cast<int64_t>(info.seconds() * 256 * 125.0);   // the most either site serves
     int kbps = settings.vbr ? 256 : settings.bitrate;   // V0 averages ~245 kbps on dense material; 256 is a safe bound
     return static_cast<int64_t>(info.seconds() * kbps * 125.0);
 }

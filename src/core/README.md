@@ -77,6 +77,7 @@ classDiagram
     }
     Encoder <|-- LameEncoder : MP3 via LAME
     Encoder <|-- FlacEncoder : FLAC via libsndfile
+    Encoder <|-- AacCopier : AAC copied into M4A via FFmpeg
     Encoder ..> Decoder : reads samples from
     class Reporter {
         <<interface>>
@@ -118,9 +119,9 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 
 ### Deciding what to do
 
-- **`options.hpp`**: `Options`, every setting from the command line, plus `Format` (MP3 or FLAC) and `EncodeSettings` (CBR bitrate or VBR level).
+- **`options.hpp`**: `Options`, every setting from the command line, plus `Format` (MP3, FLAC, or M4A for links) and `EncodeSettings` (CBR bitrate or VBR level).
   - `effective_jobs()` defaults `--jobs` to the number of hardware threads.
-  - `output_extension()` gives `.mp3` or `.flac`.
+  - `output_extension()` gives `.mp3`, `.flac` or `.m4a`.
   - One field, `space_override_available`, exists only so tests can pretend the disk has a given amount of free space.
 - **`scanner.{hpp,cpp}`**: `scan()` turns the source folder (or single file) into a `Plan`: a list of `Job`s to convert and a list skipped with a reason.
   - **Which files count:** audio is recognised by extension (`.wav .wave .aif .aiff .aifc .flac .m4a`, any case). macOS `._` resource-fork files and everything else are counted as "ignored".
@@ -136,6 +137,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 - **`space.{hpp,cpp}`**: the free-space check.
   - An MP3 estimate is duration × bitrate; VBR assumes 256 kbps.
   - A FLAC estimate is 70% of the uncompressed audio size.
+  - An M4A estimate assumes 256 kbps, the most either site serves. `run_link()` uses the stream's own bitrate instead when the site gives it.
   - The run needs the estimate plus a 10% margin.
 
 ### Reading sources
@@ -178,7 +180,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 
 ### Writing outputs
 
-- **`encoder.{hpp,cpp}`**: the `Encoder` interface and `make_encoder()`, which picks LAME for MP3 and libsndfile for FLAC.
+- **`encoder.{hpp,cpp}`**: the `Encoder` interface and `make_encoder()`, which picks LAME for MP3, libsndfile for FLAC and `AacCopier` for M4A.
   - An encoder reads everything from a `Decoder` and writes one file.
   - It returns `""` on success, `"cancelled"`, or an error message.
   - It never renames anything; the converter owns the temp file.
@@ -192,6 +194,9 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - 16- and 24-bit sources are copied bit-exactly as integers.
   - 32-bit integer and float sources become 24-bit, libsndfile's maximum. Float samples beyond ±1.0 are clipped.
   - Tags become Vorbis comments.
+- **`m4a_writer.{hpp,cpp}`**: `AacCopier`, behind `--format m4a`. It moves AAC packets into a new file without re-encoding them, and refuses any other codec.
+  - Sites serve a *fragmented* MP4, with its index spread through the file. This writes one index, in front of the audio, as iTunes does.
+  - It reads the source through its `Decoder` first. That finds damage before anything is written, and gives the exact length, so the new file leaves out the encoder's padding.
 
 ### Checking outputs
 
@@ -204,7 +209,7 @@ A file is only renamed into place after passing two checks: its headers, then it
     - The sample rate must match the rule above.
     - A CBR file must use one constant bitrate; a VBR file must have a Xing header.
     - The duration must be within 1 second of the source.
-  - **FLAC:** reopens the file and compares channels, sample rate and exact frame count with the source.
+  - **FLAC and M4A:** reopens the file and compares channels, sample rate and exact frame count with the source.
 - **`mp3_parse.{hpp,cpp}`**: a small MP3 frame walker used by the verifier.
   - It skips a leading ID3 tag and recognises LAME's Info/Xing frame.
   - It counts audio frames, collects the bitrates seen and measures trailing bytes.
@@ -214,6 +219,7 @@ A file is only renamed into place after passing two checks: its headers, then it
     - 16- and 24-bit sources must match exactly.
     - 32-bit integer sources are allowed the 24-bit rounding.
     - Float sources are allowed about two 24-bit steps.
+  - **M4A:** both files hold the same AAC, so they must decode to identical samples.
   - **MP3:**
     - Both sides pass through the same low-pass filter, at 16 kHz or lower for low sample rates, so the MP3's intentional cut above ~20 kHz isn't counted as a difference.
     - The decoded length must match exactly, or within ±2 samples if the rate changed.
