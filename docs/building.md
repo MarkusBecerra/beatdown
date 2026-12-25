@@ -18,6 +18,8 @@ sudo apt-get install cmake ninja-build pkg-config autoconf automake libtool nasm
 
 On Windows, install Visual Studio 2022 with the C++ workload and run everything from a Developer Command Prompt so MSVC is on the path. vcpkg fetches nasm itself there.
 
+Cloning only brings the source code. The build downloads and compiles the audio libraries, but it can't install the tools above, or yt-dlp, which [links](usage.md#youtube-and-soundcloud-links) need.
+
 ## Build
 
 ```
@@ -30,7 +32,7 @@ cmake --build --preset default
 
 On Windows, bootstrap with `.\external\vcpkg\bootstrap-vcpkg.bat -disableMetrics` instead.
 
-`--recursive` matters, because vcpkg is pinned as a git submodule under `external/vcpkg`. Bootstrapping builds vcpkg itself, and the first `cmake --preset default` then uses it to build every dependency from source. FFmpeg is by far the slowest. Later configures reuse what's already built.
+`--recursive` matters, because vcpkg is pinned as a git submodule under `external/vcpkg`. If you cloned without it, run `git submodule update --init` in the repository. Bootstrapping builds vcpkg itself, and the first `cmake --preset default` then uses it to build every dependency from source. FFmpeg is by far the slowest. Later configures reuse what's already built.
 
 The binary ends up at `build/default/beatdown`, or `build\default\beatdown.exe` on Windows.
 

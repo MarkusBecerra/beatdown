@@ -48,8 +48,10 @@ static int convert_link(const beatdown::Options& options, const string& url, con
     std::error_code fs_error;
     optional<fs::path> program = yt_dlp.empty() ? beatdown::platform::find_program("yt-dlp") : fs::absolute(expand_tilde(yt_dlp), fs_error);
     if (!program || !fs::is_regular_file(*program, fs_error)) {
-        reporter.error(yt_dlp.empty() ? "links need yt-dlp, a separate free program, and it isn't on your PATH. "
-                                        "See https://github.com/yt-dlp/yt-dlp/wiki/Installation, or say where it is with --yt-dlp PATH"
+        reporter.error(yt_dlp.empty() ? "links need yt-dlp, a separate free program, and it isn't on your PATH.\n"
+                                        "To install it, run: " + string(beatdown::platform::yt_dlp_install_command()) + "\n"
+                                        "Other ways: https://github.com/yt-dlp/yt-dlp/wiki/Installation. "
+                                        "If you already have it, say where with --yt-dlp PATH"
                                       : "there is no yt-dlp program at " + yt_dlp);
         return 2;
     }

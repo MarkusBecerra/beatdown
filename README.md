@@ -54,6 +54,16 @@ beatdown "https://soundcloud.com/artist/some-edit" "/Volumes/USB/Edits" --format
 
 Links need [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), a separate free program that does the downloading. Nothing else in beatdown uses it. Keep the quotes, because most shells trip over the `?` and `&` in a link.
 
+One command installs yt-dlp and Deno, which yt-dlp needs for YouTube. Run it again to update them:
+
+| System | Command |
+|---|---|
+| macOS | `brew update && brew install yt-dlp` |
+| Windows | `winget install yt-dlp.yt-dlp` |
+| Linux | `pipx install --force "yt-dlp[default,deno]"` |
+
+YouTube changes often, and a yt-dlp that's a few weeks old can already fail. If yours is missing or looks out of date, beatdown says so and shows the command.
+
 YouTube only has lossy audio, and so does SoundCloud unless the artist turned downloads on, so beatdown warns you every time. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is.
 
 YouTube's terms don't allow downloading, and SoundCloud's only do where the artist has turned it on. Stick to music you have permission to use.

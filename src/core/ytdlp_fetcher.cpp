@@ -65,6 +65,19 @@ Tags tags_from_fields(const vector<string>& fields) {
     return tags;
 }
 
+// How to repair this copy of yt-dlp, if its warnings say that it can't handle YouTube. It carries on
+// regardless, and then fails some downloads with errors that don't mention the cause.
+string setup_advice(const string& stderr_text) {
+    const string command = platform::yt_dlp_install_command();
+    if (stderr_text.find("No supported JavaScript runtime") != string::npos)
+        return "yt-dlp couldn't find Deno, which it needs for YouTube, so downloads may fail. To get it, run: " + command;
+    // The second is what YouTube's own changes do to a yt-dlp that's only a few weeks old.
+    for (const char* sign : {"is older than 90 days", "n challenge solving failed"})
+        if (stderr_text.find(sign) != string::npos)
+            return "yt-dlp looks out of date, so downloads may fail. To update it, run: " + command;
+    return "";
+}
+
 // The last "ERROR:" line of yt-dlp's stderr, without the request to report it to yt-dlp's authors.
 string describe_failure(const string& stderr_text, int exit_code) {
     constexpr string_view kMarker = "ERROR:";
@@ -93,16 +106,16 @@ string describe_failure(const string& stderr_text, int exit_code) {
     // An outdated yt-dlp fails YouTube's JavaScript challenge with only a warning, and is then refused
     // the audio with a 403.
     bool refused = message.find("HTTP Error 403") != string::npos;
-    return unexpected || refused ? message + " (updating yt-dlp may fix this)" : message;
+    if (const string advice = setup_advice(stderr_text); !advice.empty()) return message + "\n" + advice;
+    if (unexpected || refused) message += string(" (updating yt-dlp may fix this: ") + platform::yt_dlp_install_command() + ")";
+    return message;
 }
 
 // yt-dlp settles for less with only a warning, so what the user can do about it is read from there.
 string better_audio_hint(const string& stderr_text) {
     if (stderr_text.find("Original download format is only available") != string::npos)
         return "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in.";
-    if (stderr_text.find("No supported JavaScript runtime") != string::npos)
-        return "yt-dlp couldn't find Deno, which it needs to see all of YouTube's formats: https://github.com/yt-dlp/yt-dlp/wiki/EJS";
-    return "";
+    return setup_advice(stderr_text);
 }
 
 // `path` as literal text in an output template. yt-dlp expands environment variables in it before
