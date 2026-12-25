@@ -68,9 +68,8 @@ string setup_advice(const string& stderr_text, const fs::path& program) {
     if (stderr_text.find("No supported JavaScript runtime") != string::npos)
         return name + " couldn't find Deno, which it needs for YouTube" + fix;
     // The second is what YouTube's own changes do to a yt-dlp that's only a few weeks old.
-    for (const char* sign : {"is older than 90 days", "n challenge solving failed"})
-        if (stderr_text.find(sign) != string::npos)
-            return name + " looks out of date" + fix;
+    if (stderr_text.find("is older than 90 days") != string::npos || stderr_text.find("n challenge solving failed") != string::npos)
+        return name + " looks out of date" + fix;
     return "";
 }
 
