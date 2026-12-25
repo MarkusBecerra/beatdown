@@ -5,7 +5,7 @@
 
 namespace beatdown {
 
-enum class Format { Mp3, Flac };
+enum class Format { Mp3, Flac, M4a };   // M4a copies AAC as it is, so it's for links only
 
 struct EncodeSettings {
     Format format = Format::Mp3;
@@ -41,7 +41,12 @@ struct Options {
         return hardware_threads == 0 ? 1 : static_cast<int>(hardware_threads);
     }
     const char* output_extension() const {
-        return encode.format == Format::Flac ? ".flac" : ".mp3";
+        switch (encode.format) {
+            case Format::Flac: return ".flac";
+            case Format::M4a: return ".m4a";
+            case Format::Mp3: break;
+        }
+        return ".mp3";
     }
 };
 

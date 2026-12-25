@@ -35,12 +35,6 @@ optional<string> parse_date(const string& text) {
     return nullopt;
 }
 
-// "Artist - Song" by "Artist" is just "Song".
-string without_artist(const string& title, const string& artist) {
-    string prefix = artist + " - ";
-    return title.size() > prefix.size() && title.starts_with(prefix) ? title.substr(prefix.size()) : title;
-}
-
 Tags tags_from_fields(const vector<string>& fields) {
     Tags tags;
     const string& artist = fields[kArtist];
@@ -81,7 +75,7 @@ string setup_advice(const string& stderr_text, const fs::path& program) {
 }
 
 // The last "ERROR:" line of yt-dlp's stderr, without the request to report it to yt-dlp's authors.
-string describe_failure(const string& stderr_text, int exit_code, const fs::path& program) {
+string describe_failure(const string& stderr_text, int exit_code, bool aac_only, const fs::path& program) {
     constexpr string_view kMarker = "ERROR:";
     constexpr size_t kMaxBytes = 300;
     string message;
@@ -92,6 +86,8 @@ string describe_failure(const string& stderr_text, int exit_code, const fs::path
     string advice = setup_advice(stderr_text, program);
     if (!advice.empty()) advice = "\n" + advice;
     if (message.empty()) return "yt-dlp exited with code " + to_string(exit_code) + advice;
+    if (message.find("Requested format is not available") != string::npos && aac_only)
+        return "there is no full-length AAC audio at this link to save as M4A; try --format mp3 or flac" + advice;
     if (message.find("Requested format is not available") != string::npos)
         return "there is no full-length audio to download; the track may need a subscription" + advice;
 
@@ -118,7 +114,7 @@ string describe_failure(const string& stderr_text, int exit_code, const fs::path
 // yt-dlp settles for less with only a warning, so what the user can do about it is read from there.
 string better_audio_hint(const string& stderr_text, const fs::path& program) {
     if (stderr_text.find("Original download format is only available") != string::npos)
-        return "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in.";
+        return "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in, and --format mp3 or flac.";
     return setup_advice(stderr_text, program);
 }
 
@@ -145,8 +141,8 @@ struct FolderRemover {
 
 class YtDlpFetcher : public Fetcher {
 public:
-    YtDlpFetcher(const fs::path& program, const string& cookies_from_browser, const fs::path& work_dir)
-        : program_(program), cookies_from_browser_(cookies_from_browser), work_dir_(work_dir) {}
+    YtDlpFetcher(const fs::path& program, const string& cookies_from_browser, const fs::path& work_dir, bool aac_only)
+        : program_(program), cookies_from_browser_(cookies_from_browser), work_dir_(work_dir), aac_only_(aac_only) {}
 
     optional<RemoteTrack> resolve(const string& url, Site site, const atomic<bool>& cancel, string& error) override {
         // A line break inside a value would shift every later line.
@@ -229,13 +225,14 @@ private:
                             "--encoding", "utf-8", "--no-progress", "--no-mtime", "--fixup", "never",
                             "--abort-on-unavailable-fragments"};   // the default leaves a hole in the track
         // Audio-only (beatdown can't read video files), and nothing that couldn't be converted.
+        const string codec = aac_only_ ? "[acodec^=mp4a]" : "";
         if (site == Site::SoundCloud) {
             // Previews are 30-second clips. "quality" puts the artist's upload first; without
             // "br" next, a 64 kbps Opus stream would beat a 128 kbps MP3 one.
             // An upload in a format that beatdown can't read gives way to the stream.
-            args.insert(args.end(), {"--format", "bestaudio[format_id!*=preview][audio_channels<=?2][ext!~='^(wma|asf|aac|ac3|amr|ape|wv|tta|ra|rm|mka)$']", "--format-sort", "quality,br"});
+            args.insert(args.end(), {"--format", "bestaudio" + codec + "[format_id!*=preview][audio_channels<=?2][ext!~='^(wma|asf|aac|ac3|amr|ape|wv|tta|ra|rm|mka)$']", "--format-sort", "quality,br"});
         } else {
-            args.insert(args.end(), {"--format", "bestaudio[audio_channels<=?2]"});
+            args.insert(args.end(), {"--format", "bestaudio" + codec + "[audio_channels<=?2]"});
         }
         if (!cookies_from_browser_.empty()) args.insert(args.end(), {"--cookies-from-browser", cookies_from_browser_});
         args.insert(args.end(), specific_args.begin(), specific_args.end());
@@ -256,7 +253,7 @@ private:
         }
         if (!exit_code) return nullopt;
         if (*exit_code != 0) {
-            error = describe_failure(errors, *exit_code, program_);
+            error = describe_failure(errors, *exit_code, aac_only_, program_);
             return nullopt;
         }
         if (warnings) *warnings = errors;
@@ -266,13 +263,14 @@ private:
     fs::path program_;
     string cookies_from_browser_;
     fs::path work_dir_;
+    bool aac_only_;
     atomic<int> next_number_{1};   // keeps the files of simultaneous runs apart
 };
 
 }  // namespace
 
-unique_ptr<Fetcher> make_ytdlp_fetcher(const fs::path& program, const string& cookies_from_browser, const fs::path& work_dir) {
-    return make_unique<YtDlpFetcher>(program, cookies_from_browser, work_dir);
+unique_ptr<Fetcher> make_ytdlp_fetcher(const fs::path& program, const string& cookies_from_browser, const fs::path& work_dir, bool aac_only) {
+    return make_unique<YtDlpFetcher>(program, cookies_from_browser, work_dir, aac_only);
 }
 
 }  // namespace beatdown

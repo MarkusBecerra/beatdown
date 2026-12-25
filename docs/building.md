@@ -18,7 +18,7 @@ sudo apt-get install cmake ninja-build pkg-config autoconf automake libtool nasm
 
 On Windows, install Visual Studio 2022 with the C++ workload and run everything from a Developer Command Prompt so MSVC is on the path. vcpkg fetches nasm itself there.
 
-Cloning only brings the source code. The build downloads and compiles the audio libraries, but it can't install the tools above, or yt-dlp, which [links](usage.md#youtube-and-soundcloud-links) need.
+Cloning only brings the source code. The build downloads and compiles the audio libraries, but it can't install the tools above, or yt-dlp, which [YouTube links](usage.md#youtube-and-soundcloud-links) need.
 
 ## Build
 

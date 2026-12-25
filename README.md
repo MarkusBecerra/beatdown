@@ -52,7 +52,7 @@ That tags `simple fact - slipz Mastered_Master.wav` with artist "simple fact" an
 beatdown "https://soundcloud.com/artist/some-edit" "/Volumes/USB/Edits" --format flac
 ```
 
-Links need [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), a separate free program that does the downloading. Nothing else in beatdown uses it. Keep the quotes, because most shells trip over the `?` and `&` in a link.
+SoundCloud links work on their own. YouTube links need [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), a separate free program that does the downloading. Keep the quotes, because most shells trip over the `?` and `&` in a link.
 
 One command installs yt-dlp and Deno, which yt-dlp needs for YouTube. Run it again to update them:
 
@@ -66,7 +66,7 @@ The macOS command needs [Homebrew](https://brew.sh). The Linux one needs [uv](ht
 
 YouTube changes often, and a yt-dlp that's a few weeks old can already fail. If yours is missing or looks out of date, beatdown says so and shows the command.
 
-YouTube only has lossy audio, and so does SoundCloud unless the artist turned downloads on, so beatdown warns you every time. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is.
+What YouTube and SoundCloud stream is lossy, so beatdown warns you every time. If a SoundCloud artist turned downloads on, `--cookies-from-browser` with yt-dlp can get the file they uploaded. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is. `--format m4a` isn't either, and stays small: it keeps the site's own AAC audio untouched.
 
 YouTube's terms don't allow downloading, and SoundCloud's only do where the artist has turned it on. Stick to music you have permission to use.
 

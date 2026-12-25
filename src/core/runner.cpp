@@ -101,6 +101,11 @@ int run(const Options& options, Reporter& reporter, atomic<bool>& cancel, Conver
     vector<int64_t> estimates(plan.to_convert.size(), 0);
     int64_t estimate_total = 0;
     for (size_t index = 0; index < plan.to_convert.size(); ++index) {
+        if (resolved_options.encode.format == Format::M4a) {   // copied, so about as big as the source
+            estimates[index] = plan.to_convert[index].source_bytes;
+            estimate_total += estimates[index];
+            continue;
+        }
         string open_error;
         if (auto decoder = Decoder::open(plan.to_convert[index].source, open_error)) estimates[index] = estimate_output_bytes(decoder->info(), resolved_options.encode);
         estimate_total += estimates[index];

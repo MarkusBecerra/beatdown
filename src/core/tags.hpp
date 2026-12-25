@@ -13,6 +13,9 @@ struct Tags {
 // "Artist - Title" -> {artist, title}; no separator -> {title only}. Casing untouched (R9).
 Tags tags_from_filename(string_view stem);
 
+// `title` without a leading "Artist - ", for sites that give the artist separately as well.
+string without_artist(const string& title, const string& artist);
+
 // Remove each suffix that the title ends with, in the given order, once each. Never returns "".
 string strip_suffixes(string title, const vector<string>& suffixes);
 

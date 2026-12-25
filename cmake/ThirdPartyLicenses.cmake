@@ -25,7 +25,12 @@ set(BEATDOWN_BSD_PORTS
   libvorbis  "BSD-3-Clause"
   opus       "BSD-3-Clause"
   nlohmann-json "MIT"
+  curl       "curl AND ISC AND BSD-3-Clause"
+  zlib       "Zlib"
 )
+if(NOT WIN32)   # on Windows, curl uses the system's TLS
+  list(APPEND BEATDOWN_BSD_PORTS openssl "Apache-2.0")
+endif()
 # Installed by vcpkg but never linked into the executable.
 set(BEATDOWN_BUILD_ONLY_PORTS catch2 ffmpeg-bin2c pkgconf)
 

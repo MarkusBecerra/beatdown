@@ -6,9 +6,9 @@ This is the map of the repository: what's where, how the pieces fit, and where t
 
 ## What beatdown is
 
-A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless), or downloads a YouTube or SoundCloud link through yt-dlp first.
+A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless), or downloads a SoundCloud link, or a YouTube one through yt-dlp, first.
 
-It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Only links need another program, yt-dlp. Its defining promises:
+It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Only YouTube links need another program, yt-dlp. Its defining promises:
 - **Source files are never modified.**
 - **A half-written output never appears under its real name.**
 - **An output never overwrites a source.**
@@ -22,7 +22,7 @@ flowchart LR
     cli --> plan["plan the batch<br/>find files, apply skip rules,<br/>check free space"]
     plan --> pool["worker threads<br/>one file at a time each"]
     pool --> dec["decode the source<br/>libsndfile or FFmpeg"]
-    dec --> enc["encode to a temp file<br/>LAME (MP3) or libsndfile (FLAC)"]
+    dec --> enc["encode to a temp file<br/>LAME (MP3), libsndfile (FLAC)<br/>or FFmpeg (M4A, links only)"]
     enc --> ver["verify: headers,<br/>then the audio itself"]
     ver --> ren["rename into place"]
     ren --> rep["report each file,<br/>then a summary and exit code"]
@@ -70,11 +70,14 @@ The detailed versions of this picture, with every decision point and failure pat
    - libsndfile, for WAV, AIFF and FLAC;
    - FFmpeg, for M4A, and for WebM from links.
 
-   `Encoder` has two:
+   `Encoder` has three:
    - LAME, for MP3;
-   - libsndfile, for FLAC.
+   - libsndfile, for FLAC;
+   - FFmpeg, for M4A from links: it copies the AAC instead of encoding.
 
-   `Fetcher` has one, yt-dlp, for links.
+   `Fetcher` has two, for links:
+   - beatdown's own, for SoundCloud;
+   - yt-dlp, for YouTube and for signed-in downloads.
 
    Adding a format means adding a backend, not changing the pipeline.
 4. **Parallel, one file per thread.** A small thread pool runs one conversion per worker. The few shared hazards each have a guard:

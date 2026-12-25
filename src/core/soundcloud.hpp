@@ -1,4 +1,5 @@
 #pragma once
+#include "core/fetcher.hpp"
 #include "core/http.hpp"
 #include "core/soundcloud_parse.hpp"
 #include "core/std_names.hpp"
@@ -7,19 +8,21 @@ namespace beatdown {
 
 // Saves the audio SoundCloud streams, the way its own web player gets it: no account, no official
 // API, and the AAC exactly as served, never re-encoded. Copy-protected tracks are refused.
-class SoundcloudFetcher {
+class SoundcloudFetcher : public Fetcher {
 public:
     explicit SoundcloudFetcher(HttpClient& http) : http_(http) {}
 
-    // Looks up a pasted link: the track's tags, length and best stream. Downloads no audio.
-    optional<SoundcloudTrack> resolve(const string& link, string& error);
+    optional<RemoteTrack> resolve(const string& url, Site site, const atomic<bool>& cancel, string& error) override;
 
-    // Writes the stream to `out`, a fragmented MP4 (.m4a) that must not exist yet. It's written
-    // under a temporary name and renamed once complete, so a file called `out` is the whole track.
-    // `out` belongs in a folder nothing else writes to: the caller's private scratch folder.
-    bool fetch(const SoundcloudTrack& track, const fs::path& out, const atomic<bool>& cancel, string& error);
+    // Saves the stream as a fragmented MP4 (.m4a). It's written under a temporary name and renamed
+    // once complete, so a file without ".part" is the whole track. `dir` must be a folder nothing
+    // else writes to.
+    optional<fs::path> fetch(const RemoteTrack& track, const fs::path& dir, const string& stem,
+                             const atomic<bool>& cancel, string& error) override;
 
 private:
+    optional<SoundcloudTrack> look_up(const string& link, string& error);
+    bool save(const SoundcloudTrack& track, const fs::path& out, const atomic<bool>& cancel, string& error);
     // http_.get(), with a response that ended up on somebody else's host turned into an error.
     HttpResponse get(const string& url, size_t max_bytes);
     // `refused` is an id the API has just turned down, which is passed over.
@@ -30,6 +33,9 @@ private:
 
     HttpClient& http_;
     string client_id_;
+    // What the last resolve() found, for the fetch() that follows it.
+    string found_url_;
+    SoundcloudTrack found_;
 };
 
 }  // namespace beatdown
