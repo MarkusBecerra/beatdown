@@ -142,15 +142,49 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: "*.zip", if-no-files-found: error }
 
+  # Installs the archives above the way Homebrew users will, before anything is published.
+  homebrew:
+    needs: [linux, macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }   # with pipefail, which the default shell leaves out
+    env: { HOMEBREW_NO_ANALYTICS: 1, HOMEBREW_NO_AUTO_UPDATE: 1 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: archives, merge-multiple: true }
+      - name: Put Homebrew on the PATH (Linux)
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Write the formula for these archives
+        run: |
+          brew update
+          version="$(sed -n 's/^project(beatdown VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          brew tap-new --no-git beatdown/check
+          formula="$(brew --repository beatdown/check)/Formula/beatdown.rb"
+          packaging/homebrew/render.sh "$version" "$NAME" "file://$PWD/archives" archives | tee "$formula"
+      - run: brew install beatdown/check/beatdown
+      - run: brew test beatdown/check/beatdown
+      - name: Check that yt-dlp and Deno came along
+        run: beatdown --version && yt-dlp --version && deno --version
+      - run: brew style beatdown/check/beatdown
+
   publish:
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, homebrew]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { merge-multiple: true }
       - run: sha256sum *.tar.gz *.zip | tee SHA256SUMS.txt
+      - name: Write the Homebrew formula
+        shell: bash   # with pipefail
+        run: packaging/homebrew/render.sh "${GITHUB_REF_NAME#v}" "$NAME" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" . | tee beatdown.rb
       # A draft: check the files on the release page, then press Publish.
       - uses: softprops/action-gh-release@v3
         with:
@@ -161,3 +195,4 @@ jobs:
             *.tar.gz
             *.zip
             SHA256SUMS.txt
+            beatdown.rb

@@ -41,15 +41,16 @@ The sanitizer jobs build their dependencies with Clang, so they keep their own v
 
 **When:**
 - On pushing a tag that starts with `v`, for example `v0.2.0`. This is the only run that publishes anything.
-- As a dry run, on pull requests that touch the release recipe (this file, `cmake/`, `packaging/`, `triplets/`, `CMakePresets.json` or `vcpkg.json`), and by hand from the Actions tab. A dry run builds and checks all four archives, names them `beatdown-dev-…`, and stops before the publish job.
+- As a dry run, on pull requests that touch the release recipe (this file, `cmake/`, `packaging/`, `triplets/`, `CMakePresets.json` or `vcpkg.json`), and by hand from the Actions tab. A dry run builds and checks all four archives, names them `beatdown-dev-…`, installs them through Homebrew, and stops before the publish job.
 
 ```mermaid
 flowchart LR
     tag["push a tag v*"] --> linux & macos & windows
-    linux["linux job, x86_64 and arm64<br/>ubuntu-22.04 and -arm<br/>build, tests off"] -->|beatdown-TAG-linux-ARCH.tar.gz| publish
-    macos["macos job<br/>build arm64, then x64<br/>lipo into one universal binary"] -->|beatdown-TAG-macos-universal.tar.gz| publish
+    linux["linux job, x86_64 and arm64<br/>ubuntu-22.04 and -arm<br/>build, tests off"] -->|beatdown-TAG-linux-ARCH.tar.gz| homebrew
+    macos["macos job<br/>build arm64, then x64<br/>lipo into one universal binary"] -->|beatdown-TAG-macos-universal.tar.gz| homebrew
     windows["windows job<br/>MSVC env, static CRT"] -->|beatdown-TAG-windows-x64.zip| publish
-    publish["publish job<br/>checksums the four archives,<br/>creates a draft GitHub release<br/>with generated notes"]
+    homebrew["homebrew job, Linux and macOS<br/>brew install, brew test"] --> publish
+    publish["publish job<br/>checksums the four archives,<br/>writes the Homebrew formula,<br/>creates a draft GitHub release<br/>with generated notes"]
 ```
 
 **What's in an archive:** one folder, `beatdown-<tag>-<os>/`, holding the executable, `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and a `licenses/` folder with the licence of every library linked into the binary. Each job gets these from `cmake --install`, so the list of files lives in `CMakeLists.txt` and [`cmake/ThirdPartyLicenses.cmake`](../../cmake/ThirdPartyLicenses.cmake), not here. That module fails the build if a bundled library's licence is missing, and warns about any library vcpkg installed that it hasn't been told about.
@@ -58,7 +59,14 @@ flowchart LR
 - **macOS:** builds twice, with the `macos-arm64` and then the `macos-x64` preset. Each uses its own vcpkg triplet from [`triplets/`](../../triplets/README.md) and targets macOS 11 or later. `lipo` then merges the two into one *universal* executable, and checks that both architectures made it in. The x64 half cross-compiles FFmpeg's x86-64 assembly, which is why this job installs `nasm` and the CI macOS leg doesn't.
 - **Windows:** same as Linux but without the stripping (MSVC keeps debug information in a separate `.pdb`), zipped. The vcpkg triplet is `x64-windows-static`, selected in the top-level `CMakeLists.txt`. It links all libraries and the C runtime statically, so the `.exe` runs on a machine with nothing installed.
 - **Every job runs the binary it built** with `--version`. On a tag, the job fails if the output isn't `beatdown <tag without the v>`, which catches a tag pushed before the version bump. On macOS both halves run: the x86_64 one under Rosetta.
-- **Publish:** runs only for a tag. It waits for all three jobs, writes `SHA256SUMS.txt`, and creates a *draft* release with automatically generated notes. Nothing is public until someone opens the draft on the Releases page and presses Publish. It's the only job that needs write permission to the repository.
+- **Homebrew:** fills in [`packaging/homebrew/beatdown.rb.in`](../../packaging/homebrew/beatdown.rb.in) for the archives just built, installs it with `brew` on Linux and an Apple Silicon Mac, and checks that yt-dlp and Deno came along.
+- **Publish:** runs only for a tag. It waits for all the other jobs, writes `SHA256SUMS.txt` and `beatdown.rb` (the Homebrew formula with the real download links), and creates a *draft* release with automatically generated notes. Nothing is public until someone opens the draft on the Releases page and presses Publish. It's the only job that needs write permission to the repository.
+
+**Publishing a release:**
+
+1. Push the tag, for example `git tag v0.2.0 && git push origin v0.2.0`, and wait for the workflow.
+2. Open the draft on the Releases page, try the archives, and press Publish.
+3. Copy the release's `beatdown.rb` to `Formula/beatdown.rb` in the [homebrew-tap](https://github.com/MarkusBecerra/homebrew-tap) repository. Do this after publishing, because a draft's files can't be downloaded.
 
 **Worth knowing:**
 - The release workflow does *not* run the tests. It relies on CI having passed for the same commit, another item on the deferred list.
