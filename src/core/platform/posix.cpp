@@ -1,7 +1,7 @@
 #include "core/platform/platform.hpp"
 #include <cerrno>
 #include <fcntl.h>
-#include <signal.h>
+#include <signal.h>  // NOLINT(modernize-deprecated-headers): sigaction is POSIX, and only <signal.h> promises it
 #include <spawn.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -44,6 +44,7 @@ optional<FileId> file_id(const fs::path& path) {
 
 optional<string> ca_file() {
 #ifndef __APPLE__
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): getenv only races with setenv, which beatdown never calls
     if (const char* chosen = getenv("SSL_CERT_FILE"); chosen && *chosen) return chosen;
     for (const char* file : {"/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
                              "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",   // Fedora, RHEL
@@ -54,7 +55,7 @@ optional<string> ca_file() {
 }
 
 optional<fs::path> find_program(string_view name) {
-    const char* path_variable = getenv("PATH");
+    const char* path_variable = getenv("PATH");   // NOLINT(concurrency-mt-unsafe): see ca_file()
     if (!path_variable) return nullopt;
     std::istringstream entries(path_variable);
     for (string entry; std::getline(entries, entry, ':');) {

@@ -97,6 +97,7 @@ The detailed versions of this picture, with every decision point and failure pat
 - **`CMakePresets.json`**:
   - `default` (Release) and `debug` build for the host machine.
   - `macos-arm64` and `macos-x64` build the two halves of the universal macOS release, with tests off.
+  - `asan` and `tsan` are Debug builds with sanitizers on. `tsan` is Linux only.
   - All share the Ninja generator, output in `build/<preset>/`, vcpkg's toolchain, the overlay triplets, and a macOS 11 minimum.
 - **`CMakeLists.txt`** defines three targets:
   - **`beatdown_core`**, the static library holding all logic. It links libsndfile and LAME publicly, and FFmpeg privately.
@@ -113,7 +114,7 @@ The detailed versions of this picture, with every decision point and failure pat
 ## Testing and CI
 
 - **Tests:** `ctest --preset default` runs the whole suite. Tests use real libraries on generated audio. [`tests/README.md`](tests/README.md) maps each test file to what it covers.
-- **CI:** every push is built and tested on macOS, Windows and Linux.
+- **CI:** every push is built and tested on macOS, Windows and Linux. On Linux it also runs the tests under AddressSanitizer, UBSan and ThreadSanitizer, and runs clang-tidy over `src/`.
 - **Releases:** pushing a `v*` tag builds the three release archives and creates a draft GitHub release to check and publish. See [`.github/workflows/README.md`](.github/workflows/README.md).
 
 ## Where decisions are written down

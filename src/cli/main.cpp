@@ -30,9 +30,9 @@ namespace fs = std::filesystem;
 static fs::path expand_tilde(const string& raw_path) {
     if (raw_path.size() >= 2 && raw_path[0] == '~' && (raw_path[1] == '/' || raw_path[1] == '\\')) {
 #ifdef _WIN32
-        const char* home = getenv("USERPROFILE");
+        const char* home = getenv("USERPROFILE");  // NOLINT(concurrency-mt-unsafe): runs before any thread starts
 #else
-        const char* home = getenv("HOME");
+        const char* home = getenv("HOME");  // NOLINT(concurrency-mt-unsafe): runs before any thread starts
 #endif
         if (home) return fs::path(home) / beatdown::path_from_utf8(raw_path.substr(2));
     }
@@ -72,7 +72,10 @@ static int convert_link(const beatdown::Options& options, const string& url, boo
     return beatdown::run_link(options, url, *site, *fetcher, *scratch, reporter, g_cancel);
 }
 
-int main(int argc, char** argv) {
+// A function-try-block: the catch clauses at the bottom cover the whole body, including CLI11's
+// setup calls above the parse, so no exception can reach std::terminate. Past parsing, an
+// exception is a bug rather than a usage error, so the handlers say so and exit 1.
+int main(int argc, char** argv) try {
     beatdown::platform::console_utf8();
     CLI::App app{"Convert a folder of WAV/AIFF/FLAC/M4A files to 320 kbps MP3 (or FLAC) for rekordbox.", "beatdown"};
     argv = app.ensure_utf8(argv);
@@ -130,28 +133,24 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    // Past parsing, an exception is a bug rather than a usage error: say so and exit 1 instead of
-    // letting it reach std::terminate.
-    try {
-        options.destination = expand_tilde(destination);
-        options.encode.format = format == "flac" ? beatdown::Format::Flac : format == "m4a" ? beatdown::Format::M4a : beatdown::Format::Mp3;
-        if (vbr >= 0) options.encode.vbr = vbr;
-        options.recursive = !no_recursive;
+    options.destination = expand_tilde(destination);
+    options.encode.format = format == "flac" ? beatdown::Format::Flac : format == "m4a" ? beatdown::Format::M4a : beatdown::Format::Mp3;
+    if (vbr >= 0) options.encode.vbr = vbr;
+    options.recursive = !no_recursive;
 
-        beatdown::platform::install_interrupt_handler(g_cancel);
-        beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
-        if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
-        if (options.encode.format == beatdown::Format::M4a) {
-            reporter.error("--format m4a only works with a YouTube or SoundCloud link; use mp3 or flac for files");
-            return 2;
-        }
-        options.source = expand_tilde(source);
-        return beatdown::run(options, reporter, g_cancel);
-    } catch (const exception& caught) {
-        cerr << "beatdown: internal error: " << caught.what() << "\n";
-        return 1;
-    } catch (...) {
-        cerr << "beatdown: internal error: unknown exception\n";
-        return 1;
+    beatdown::platform::install_interrupt_handler(g_cancel);
+    beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
+    if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
+    if (options.encode.format == beatdown::Format::M4a) {
+        reporter.error("--format m4a only works with a YouTube or SoundCloud link; use mp3 or flac for files");
+        return 2;
     }
+    options.source = expand_tilde(source);
+    return beatdown::run(options, reporter, g_cancel);
+} catch (const exception& caught) {
+    cerr << "beatdown: internal error: " << caught.what() << "\n";
+    return 1;
+} catch (...) {
+    cerr << "beatdown: internal error: unknown exception\n";
+    return 1;
 }

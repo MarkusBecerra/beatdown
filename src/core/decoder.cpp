@@ -32,21 +32,19 @@ optional<string> read_sndfile_string(SNDFILE* sndfile, int key) {
 class SndfileDecoder : public Decoder {
 public:
     static unique_ptr<Decoder> open(const fs::path& path, string& error);
-    ~SndfileDecoder() override { if (sndfile_) sf_close(sndfile_); }
-
-    int64_t read_float(float* out, int64_t frames) override { return count(sf_readf_float(sndfile_, out, frames)); }
-    int64_t read_int(int32_t* out, int64_t frames) override { return count(sf_readf_int(sndfile_, out, frames)); }
-    bool seek_start() override { frames_read_ = 0; return sf_seek(sndfile_, 0, SEEK_SET) == 0; }
+    int64_t read_float(float* out, int64_t frames) override { return count(sf_readf_float(sndfile_.get(), out, frames)); }
+    int64_t read_int(int32_t* out, int64_t frames) override { return count(sf_readf_int(sndfile_.get(), out, frames)); }
+    bool seek_start() override { frames_read_ = 0; return sf_seek(sndfile_.get(), 0, SEEK_SET) == 0; }
 
 private:
     SndfileDecoder() = default;
     int64_t count(int64_t frames) { frames_read_ += frames; return frames; }
-    SNDFILE* sndfile_ = nullptr;
+    UniqueSndfile sndfile_;
 };
 
 unique_ptr<Decoder> SndfileDecoder::open(const fs::path& path, string& error) {
     SF_INFO info{};
-    SNDFILE* sndfile;
+    SNDFILE* sndfile = nullptr;
     {
         // See sf_open_mutex()'s doc comment (decoder.hpp): the race is in mpg123_new(), so this
         // lock must stay around every read-mode open (not just MP3s -- opening one is what can
@@ -64,7 +62,7 @@ unique_ptr<Decoder> SndfileDecoder::open(const fs::path& path, string& error) {
         return nullptr;
     }
     unique_ptr<SndfileDecoder> decoder(new SndfileDecoder());
-    decoder->sndfile_ = sndfile;
+    decoder->sndfile_.reset(sndfile);
     decoder->path_ = path;
     decoder->info_.channels = info.channels;
     decoder->info_.sample_rate = info.samplerate;

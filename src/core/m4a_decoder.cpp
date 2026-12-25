@@ -59,7 +59,7 @@ struct PacketFreer { void operator()(AVPacket* packet) const { av_packet_free(&p
 struct FrameFreer { void operator()(AVFrame* frame) const { av_frame_free(&frame); } };
 struct IoFreer {
     void operator()(AVIOContext* io) const {
-        av_freep(&io->buffer);   // FFmpeg may have swapped in a buffer of its own; this frees whichever it holds
+        av_free(io->buffer);   // FFmpeg may have swapped in a buffer of its own; this frees whichever it holds
         avio_context_free(&io);
     }
 };

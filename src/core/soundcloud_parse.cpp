@@ -90,6 +90,7 @@ Tags track_tags(const optional<string>& title, const optional<string>& credited,
     if (!title) return tags;
     if (credited) {
         tags.title = without_artist(*title, *credited);
+    // NOLINTNEXTLINE(bugprone-unchecked-optional-access): tags_from_filename always sets the title
     } else if (Tags split = tags_from_filename(*title); split.artist && !split.artist->empty() && !split.title->empty()) {
         return split;
     }

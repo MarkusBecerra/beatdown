@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <numbers>
 #include <vector>
 #include "core/decoder.hpp"
 #include "core/std_names.hpp"
@@ -143,9 +144,9 @@ struct Lowpass {
     void design(double rate, double cutoff_hz) {
         if (cutoff_hz >= 0.45 * rate) return;
         active = true;
-        double w0 = 2.0 * 3.14159265358979323846 * cutoff_hz / rate;
+        double w0 = 2.0 * std::numbers::pi * cutoff_hz / rate;
         double cosine = cos(w0), sine = sin(w0);
-        double alpha = sine / (2.0 * 0.70710678118654752440);
+        double alpha = sine / std::numbers::sqrt2;   // Q = 1/sqrt(2): alpha = sin(w0) / (2Q)
         double a0 = 1.0 + alpha;
         b0 = (1.0 - cosine) / 2.0 / a0;
         b1 = (1.0 - cosine) / a0;
@@ -155,10 +156,10 @@ struct Lowpass {
     }
     double process(double sample) {
         if (!active) return sample;
-        for (int stage = 0; stage < 2; ++stage) {
-            double filtered = b0 * sample + delay[stage][0];
-            delay[stage][0] = b1 * sample - a1 * filtered + delay[stage][1];
-            delay[stage][1] = b2 * sample - a2 * filtered;
+        for (auto& state : delay) {
+            double filtered = b0 * sample + state[0];
+            state[0] = b1 * sample - a1 * filtered + state[1];
+            state[1] = b2 * sample - a2 * filtered;
             sample = filtered;
         }
         return sample;
@@ -225,7 +226,7 @@ void accumulate(Decoder& decoder, SideStats& stats, double lowpass_fc) {
     stats.init(decoder.info().channels, decoder.info().sample_rate, lowpass_fc);
     const int64_t kFrames = 4096;
     vector<float> samples(static_cast<size_t>(kFrames) * stats.channels);
-    int64_t frames_read;
+    int64_t frames_read = 0;
     while ((frames_read = decoder.read_float(samples.data(), kFrames)) > 0)
         for (int64_t frame = 0; frame < frames_read; ++frame) stats.add_frame(&samples[static_cast<size_t>(frame) * stats.channels]);
 }

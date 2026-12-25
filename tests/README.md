@@ -11,6 +11,8 @@ ctest --preset default                 # everything; shows output only for failu
 build/default/beatdown_tests "*M4A*"   # or run the binary directly, filtered by test name
 ```
 
+To run the suite under a sanitizer, swap `default` for `asan` (AddressSanitizer and UBSan) or `tsan` (ThreadSanitizer, Linux only) in all three commands. Use Clang for `tsan`: `CC=clang CXX=clang++ cmake --preset tsan`.
+
 CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names **ASCII-only**: ctest passes the name back to the test binary on the command line, and on Windows that goes through the ANSI code page, so a non-ASCII name would match no test.
 
 ## How the tests are built
