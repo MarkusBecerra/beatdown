@@ -84,7 +84,7 @@ beatdown "https://www.youtube.com/watch?v=..." ~/Music/Edits --format flac
 
 One link is one track. Playlists, sets, channels and profiles aren't supported yet; a video link that also mentions a playlist gives you just the video.
 
-**What you need.** Nothing for SoundCloud: beatdown downloads it itself. YouTube needs [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) on your `PATH`, or `--yt-dlp PATH`. yt-dlp may also want [Deno](https://github.com/yt-dlp/yt-dlp/wiki/EJS). YouTube changes often, so if its links stop working, update yt-dlp first. If SoundCloud links stop working, add `--use-yt-dlp` to download them with yt-dlp instead.
+**What you need.** Nothing for SoundCloud: beatdown downloads it itself. YouTube needs [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) on your `PATH`, or `--yt-dlp PATH`. yt-dlp also needs [Deno](https://github.com/yt-dlp/yt-dlp/wiki/EJS). The [README](../README.md#from-a-link) has one command for each system that installs or updates both, and beatdown shows it when yt-dlp is missing, can't find Deno or looks out of date. YouTube changes often, so if its links stop working, update yt-dlp first. If SoundCloud links stop working, add `--use-yt-dlp` to download them with yt-dlp instead.
 
 **What you get.** beatdown takes the best audio the site offers and saves it as served. On YouTube that's usually Opus at about 128 kbps. On SoundCloud it's the stream, usually AAC at about 160 kbps. Thirty-second previews and copy-protected tracks are refused.
 

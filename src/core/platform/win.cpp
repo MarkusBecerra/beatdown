@@ -93,6 +93,8 @@ UniqueHandle open_inheritable(const wchar_t* path, DWORD access, DWORD dispositi
 
 }  // namespace
 
+const char* yt_dlp_install_command() { return "winget install yt-dlp.yt-dlp"; }
+
 optional<int> run_program(const fs::path& program, const vector<string>& args, const fs::path& stdout_file,
                           const fs::path& stderr_file, const atomic<bool>& cancel, string& error) {
     auto fail = [&](DWORD code) {

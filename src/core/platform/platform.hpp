@@ -31,6 +31,9 @@ optional<string> ca_file();
 // through cmd.exe, which has its own quoting rules and could turn a link into a command.
 optional<fs::path> find_program(string_view name);
 
+// The command that installs the newest yt-dlp and Deno, which it needs for YouTube, or updates them.
+const char* yt_dlp_install_command();
+
 // Runs `program` with `args` (UTF-8) and waits for it. No shell is involved: every argument
 // arrives exactly as given. Its stdin is empty; stdout and stderr go to the two files, which are
 // created or replaced; on Windows it also starts in stdout_file's folder. When `cancel` becomes true the program, and on Windows everything it

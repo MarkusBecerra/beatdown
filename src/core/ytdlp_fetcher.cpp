@@ -60,8 +60,22 @@ Tags tags_from_fields(const vector<string>& fields) {
     return tags;
 }
 
+// How to repair the yt-dlp at `program`, if its warnings say that it can't handle YouTube. It carries on
+// regardless, and then fails some downloads with errors that don't mention the cause.
+string setup_advice(const string& stderr_text, const fs::path& program) {
+    const string name = "yt-dlp (" + path_to_utf8(program) + ")";
+    const string fix = string(", so downloads may fail. To fix that, run: ") + platform::yt_dlp_install_command() +
+                       "\nIf you installed yt-dlp some other way, update or remove that copy.";
+    if (stderr_text.find("No supported JavaScript runtime") != string::npos)
+        return name + " couldn't find Deno, which it needs for YouTube" + fix;
+    // The second is what YouTube's own changes do to a yt-dlp that's only a few weeks old.
+    if (stderr_text.find("is older than 90 days") != string::npos || stderr_text.find("n challenge solving failed") != string::npos)
+        return name + " looks out of date" + fix;
+    return "";
+}
+
 // The last "ERROR:" line of yt-dlp's stderr, without the request to report it to yt-dlp's authors.
-string describe_failure(const string& stderr_text, int exit_code, bool aac_only) {
+string describe_failure(const string& stderr_text, int exit_code, bool aac_only, const fs::path& program) {
     constexpr string_view kMarker = "ERROR:";
     constexpr size_t kMaxBytes = 300;
     string message;
@@ -69,11 +83,13 @@ string describe_failure(const string& stderr_text, int exit_code, bool aac_only)
     for (string line; std::getline(lines, line);)
         if (line.starts_with(kMarker)) message = line.substr(kMarker.size());
     message = printable_line(message);
-    if (message.empty()) return "yt-dlp exited with code " + to_string(exit_code);
+    string advice = setup_advice(stderr_text, program);
+    if (!advice.empty()) advice = "\n" + advice;
+    if (message.empty()) return "yt-dlp exited with code " + to_string(exit_code) + advice;
     if (message.find("Requested format is not available") != string::npos && aac_only)
-        return "there is no full-length AAC audio at this link to save as M4A; try --format mp3 or flac";
+        return "there is no full-length AAC audio at this link to save as M4A; try --format mp3 or flac" + advice;
     if (message.find("Requested format is not available") != string::npos)
-        return "there is no full-length audio to download; the track may need a subscription";
+        return "there is no full-length audio to download; the track may need a subscription" + advice;
 
     if (message.find("DRM protected") != string::npos) return "this track is copy-protected (DRM), so beatdown can't download it";
 
@@ -90,16 +106,16 @@ string describe_failure(const string& stderr_text, int exit_code, bool aac_only)
     // An outdated yt-dlp fails YouTube's JavaScript challenge with only a warning, and is then refused
     // the audio with a 403.
     bool refused = message.find("HTTP Error 403") != string::npos;
-    return unexpected || refused ? message + " (updating yt-dlp may fix this)" : message;
+    if (!advice.empty()) return message + advice;
+    if (unexpected || refused) message += string(" (updating yt-dlp may fix this: ") + platform::yt_dlp_install_command() + ")";
+    return message;
 }
 
 // yt-dlp settles for less with only a warning, so what the user can do about it is read from there.
-string better_audio_hint(const string& stderr_text) {
+string better_audio_hint(const string& stderr_text, const fs::path& program) {
     if (stderr_text.find("Original download format is only available") != string::npos)
         return "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in, and --format mp3 or flac.";
-    if (stderr_text.find("No supported JavaScript runtime") != string::npos)
-        return "yt-dlp couldn't find Deno, which it needs to see all of YouTube's formats: https://github.com/yt-dlp/yt-dlp/wiki/EJS";
-    return "";
+    return setup_advice(stderr_text, program);
 }
 
 // `path` as literal text in an output template. yt-dlp expands environment variables in it before
@@ -161,7 +177,7 @@ public:
         track.seconds = parse_number(fields[kDuration]);
         track.codec = fields[kCodec] == "none" ? "" : fields[kCodec];
         track.kbps = static_cast<int>(llround(parse_number(fields[kBitrate])));
-        track.hint = better_audio_hint(warnings);
+        track.hint = better_audio_hint(warnings, program_);
         track.original = site == Site::SoundCloud && fields[kFormat] == "download";
         return track;
     }
@@ -236,7 +252,7 @@ private:
         }
         if (!exit_code) return nullopt;
         if (*exit_code != 0) {
-            error = describe_failure(errors, *exit_code, aac_only_);
+            error = describe_failure(errors, *exit_code, aac_only_, program_);
             return nullopt;
         }
         if (warnings) *warnings = errors;

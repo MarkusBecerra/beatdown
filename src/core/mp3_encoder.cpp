@@ -30,6 +30,13 @@ void set_text(lame_global_flags* lame, const char* id, const optional<string>& v
     id3tag_set_textinfo_utf16(lame, id, reinterpret_cast<const unsigned short*>(units.c_str()));
 }
 
+// ID3v2.3's TYER holds a four-digit year, but FLAC and M4A files often carry a full date
+// ("2011-07-15T11:39:17"). Text that doesn't start with a year is kept as it is.
+optional<string> year_of(const optional<string>& date) {
+    if (!date || date->size() <= 4 || date->find_first_not_of("0123456789") < 4) return date;
+    return date->substr(0, 4);
+}
+
 struct LameCloser { void operator()(lame_global_flags* lame) const { lame_close(lame); } };
 }  // namespace
 
@@ -67,7 +74,7 @@ string LameEncoder::encode(Decoder& in, const fs::path& out, const Tags& tags,
         set_text(lame, "TIT2", tags.title);
         set_text(lame, "TPE1", tags.artist);
         set_text(lame, "TALB", tags.album);
-        set_text(lame, "TYER", tags.date);
+        set_text(lame, "TYER", year_of(tags.date));
         set_text(lame, "TRCK", tags.track);
         set_text(lame, "TCON", tags.genre);
         if (tags.comment && !tags.comment->empty()) {

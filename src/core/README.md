@@ -105,7 +105,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - If the output exists, or for a dry run, it stops before downloading.
 - **`link.{hpp,cpp}`**: which links are accepted, and the output's file name.
 - **`fetcher.hpp`**: the `Fetcher` interface, `resolve()` then `fetch()`. `SoundcloudFetcher` and yt-dlp sit behind it.
-- **`ytdlp_fetcher.{hpp,cpp}`**: the `Fetcher` that runs yt-dlp. Everything yt-dlp prints comes from the internet, so it's cleaned of control characters before anyone sees it.
+- **`ytdlp_fetcher.{hpp,cpp}`**: the `Fetcher` that runs yt-dlp. Everything yt-dlp prints comes from the internet, so it's cleaned of control characters before anyone sees it. yt-dlp's own warnings show when Deno is missing or yt-dlp is out of date, and `setup_advice()` turns them into the command to run.
 - **`scheduler.{hpp,cpp}`**: `run_parallel()`, a minimal thread pool.
   - Workers repeatedly claim the next job index from an atomic counter.
   - They stop claiming once the cancel flag is set or a job has thrown.

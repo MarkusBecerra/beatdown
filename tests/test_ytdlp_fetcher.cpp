@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
+#include "core/platform/platform.hpp"
 #include "core/unicode.hpp"
 #include "core/ytdlp_fetcher.hpp"
 #include "fixtures.hpp"
@@ -164,11 +165,12 @@ TEST_CASE("yt-dlp: errors are passed on without the boilerplate") {
         REQUIRE(fs::is_empty(setup.music));
         return resolve_error;
     };
+    const string update = string(" (updating yt-dlp may fix this: ") + platform::yt_dlp_install_command() + ")";
     REQUIRE(error_for("[youtube] abc: Private video") == "[youtube] abc: Private video");
     REQUIRE(error_for("[soundcloud] 1: Broken (caused by <HTTPError 404>); please report this issue on  https://github.com/yt-dlp/yt-dlp/issues?q= , filling out") ==
-            "[soundcloud] 1: Broken (updating yt-dlp may fix this)");
+            "[soundcloud] 1: Broken" + update);
     REQUIRE(error_for("unable to download video data: HTTP Error 403: Forbidden") ==
-            "unable to download video data: HTTP Error 403: Forbidden (updating yt-dlp may fix this)");
+            "unable to download video data: HTTP Error 403: Forbidden" + update);
     REQUIRE_THAT(error_for("[soundcloud] 1: Requested format is not available. Use --list-formats"), ContainsSubstring("subscription"));
     REQUIRE(error_for("x" + string(400, 'y')).size() == 300);
     REQUIRE(error_for(" ") == "yt-dlp exited with code 1");
@@ -179,6 +181,29 @@ TEST_CASE("yt-dlp: a warning that better audio exists becomes a hint") {
     REQUIRE(setup.resolve()->hint.empty());
     ScopedEnv warning("FAKE_YT_DLP_WARNING", "[soundcloud] 1: Original download format is only available for registered users. Use --cookies");
     REQUIRE_THAT(setup.resolve()->hint, ContainsSubstring("--cookies-from-browser"));
+}
+
+TEST_CASE("yt-dlp: a missing Deno or an outdated yt-dlp is reported with the command that fixes it") {
+    // Lookups succeed in this state, but YouTube then refuses about half of the downloads.
+    const string command = platform::yt_dlp_install_command();
+    auto check = [&](const char* warning_text, const string& expected) {
+        Setup setup("id=1\ntitle=x\n");
+        ScopedEnv warning("FAKE_YT_DLP_WARNING", warning_text);
+        auto track = setup.resolve(Site::YouTube);
+        REQUIRE(track);
+        REQUIRE_THAT(track->hint, ContainsSubstring(expected));
+        REQUIRE_THAT(track->hint, ContainsSubstring(command));
+        REQUIRE_THAT(track->hint, ContainsSubstring(FAKE_YT_DLP));   // which copy, as there may be several
+        for (const char* message : {"[youtube] abc: Sign in to confirm you're not a bot", "[youtube] abc: Requested format is not available", " "}) {
+            ScopedEnv failing("FAKE_YT_DLP_ERROR", message);
+            REQUIRE_FALSE(setup.resolve(Site::YouTube));
+            INFO(setup.error);
+            REQUIRE_THAT(setup.error, ContainsSubstring(track->hint));
+        }
+    };
+    check("[youtube] No supported JavaScript runtime could be found. Only deno is enabled by default", "couldn't find Deno");
+    check("[youtube] abc: n challenge solving failed: Some formats may be missing.", "looks out of date");
+    check("Your yt-dlp version (2026.08.19) is older than 90 days!", "looks out of date");
 }
 
 TEST_CASE("yt-dlp: a program that can't be started is an error") {
