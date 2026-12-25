@@ -73,7 +73,7 @@ TEST_CASE("link: converts to a tagged file, warns even under --quiet and leaves 
     REQUIRE(decoder->tags().artist == "Artist");
     REQUIRE(decoder->tags().title == "Edit");
     REQUIRE_THAT(setup.output.str(), ContainsSubstring("this is lossy audio from YouTube (Opus, about 128 kbps)"));
-    REQUIRE_THAT(setup.output.str(), ContainsSubstring("--format flac doesn't"));
+    REQUIRE_THAT(setup.output.str(), ContainsSubstring("--format flac or m4a doesn't"));
     REQUIRE_FALSE(fs::exists(setup.fetcher.fetched));
 }
 
@@ -142,4 +142,41 @@ TEST_CASE("link: the artist's own upload isn't called lossy") {
     REQUIRE(fs::exists(setup.out("Artist - Edit.flac")));
     REQUIRE_THAT(setup.output.str(), ContainsSubstring("the file the artist uploaded"));
     REQUIRE_THAT(setup.output.str(), !ContainsSubstring("this is lossy audio"));
+}
+
+TEST_CASE("link: --format m4a keeps the site's AAC, tagged, at its own size") {
+    Setup setup;
+    setup.fetcher.audio = make_fragmented_m4a(setup.temp_dir.path / "site/audio.m4a", {.seconds = 1.0});
+    setup.fetcher.track->codec = "mp4a.40.2";
+    setup.options.encode.format = Format::M4a;
+    int code = setup.run();
+    INFO(setup.output.str());
+    REQUIRE(code == 0);
+    string error;
+    auto decoder = Decoder::open(setup.out("Artist - Edit.m4a"), error);
+    REQUIRE(decoder);
+    REQUIRE(decoder->info().ffmpeg_decoder == "aac");
+    REQUIRE(decoder->tags().artist == "Artist");
+    REQUIRE_THAT(setup.output.str(), ContainsSubstring("keeps it exactly as the site sent it"));
+    REQUIRE_THAT(setup.output.str(), !ContainsSubstring("compresses it a second time"));
+}
+
+TEST_CASE("link: --format m4a fails, leaving nothing, when the download isn't AAC") {
+    Setup setup;
+    setup.options.encode.format = Format::M4a;
+    REQUIRE(setup.run() == 1);
+    REQUIRE_THAT(setup.output.str(), ContainsSubstring("isn't AAC audio"));
+    REQUIRE(fs::is_empty(setup.options.destination));
+}
+
+TEST_CASE("link: an M4A that fits isn't refused after the download") {
+    Setup setup;
+    setup.fetcher.audio = make_fragmented_m4a(setup.temp_dir.path / "site/audio.m4a", {.channels = 1, .seconds = 4.0});
+    setup.fetcher.track->seconds = 4.0;
+    setup.fetcher.track->kbps = 128;
+    setup.options.encode.format = Format::M4a;
+    setup.options.space_override_available = 90000;   // 4 s take 64 kB at 128 kbps, 128 kB at 256
+    int code = setup.run();
+    INFO(setup.output.str());
+    REQUIRE(code == 0);
 }

@@ -76,7 +76,7 @@ optional<RemoteTrack> SoundcloudFetcher::resolve(const string& url, Site site, c
     track.codec = "aac";
     track.kbps = found->kbps;
     if (found->has_original)
-        track.hint = "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in. That needs yt-dlp.";
+        track.hint = "The artist's original file is there for signed-in users: try --cookies-from-browser with the browser you use SoundCloud in, and --format mp3 or flac. That needs yt-dlp.";
     found_url_ = url;
     found_ = std::move(*found);
     return track;

@@ -37,6 +37,7 @@ add_library(beatdown_core STATIC
   src/core/encoder.cpp
   src/core/mp3_encoder.cpp
   src/core/flac_encoder.cpp
+  src/core/m4a_writer.cpp
   src/core/verifier.cpp
   src/core/content_check.cpp
   src/core/space.cpp
@@ -54,7 +55,7 @@ add_library(beatdown_core STATIC
 target_include_directories(beatdown_core PUBLIC src)
 target_link_libraries(beatdown_core PUBLIC SndFile::sndfile mp3lame::mp3lame Threads::Threads)
 target_link_libraries(beatdown_core PRIVATE nlohmann_json::nlohmann_json CURL::libcurl)   # soundcloud_parse.cpp, curl_client.cpp
-# FFmpeg decodes M4A (m4a_decoder.cpp only); no public header includes it.
+# FFmpeg decodes M4A (m4a_decoder.cpp) and copies AAC into one (m4a_writer.cpp); no public header includes it.
 target_include_directories(beatdown_core PRIVATE ${FFMPEG_INCLUDE_DIRS})
 target_link_directories(beatdown_core PUBLIC ${FFMPEG_LIBRARY_DIRS})
 target_link_libraries(beatdown_core PRIVATE ${FFMPEG_LIBRARIES})
@@ -94,6 +95,7 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_mp3_parse.cpp
     tests/test_mp3_encoder.cpp
     tests/test_flac_encoder.cpp
+    tests/test_m4a_writer.cpp
     tests/test_verifier.cpp
     tests/test_content_check.cpp
     tests/test_space.cpp

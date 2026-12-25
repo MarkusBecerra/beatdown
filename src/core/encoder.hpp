@@ -15,7 +15,7 @@ public:
                           const atomic<bool>& cancel, string* verbose_log) = 0;
 };
 
-// Mp3 -> LameEncoder; Flac -> FlacEncoder (Task 9)
+// Mp3 -> LameEncoder; Flac -> FlacEncoder (Task 9); M4a -> AacCopier
 unique_ptr<Encoder> make_encoder(const EncodeSettings& settings);
 
 }  // namespace beatdown

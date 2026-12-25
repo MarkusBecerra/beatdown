@@ -20,6 +20,11 @@ TEST_CASE("estimate_output_bytes for FLAC is 70% of PCM") {
     REQUIRE(estimate_output_bytes(info, settings) == static_cast<int64_t>(0.7 * 48000 * 2 * 3));
 }
 
+TEST_CASE("estimate_output_bytes for M4A assumes the highest bitrate a site serves") {
+    AudioInfo info; info.sample_rate = 48000; info.frames = 48000 * 60; info.channels = 2; info.bits = 32;
+    REQUIRE(estimate_output_bytes(info, {.format = Format::M4a}) == 60 * 256 * 125);
+}
+
 TEST_CASE("check_space applies a 10% margin") {
     REQUIRE(check_space(1000, 1100).ok);
     REQUIRE_FALSE(check_space(1000, 1099).ok);

@@ -302,7 +302,7 @@ Not v1, but the README's promise is "convert audio files to different formats", 
 | **WAV** | out | Downconvert 24-bit/96 kHz masters to 16/44.1 for old players, or FLAC → WAV. | Small | libsndfile writes WAV; add `--bit-depth 16\|24`. |
 | **MP3 options** | out | `--bitrate`, `--vbr` (V0) for non-DJ use. | M1 | Same libmp3lame calls with different arguments; pulled into M1 in review (R27). |
 | **ALAC (.m4a)** | out | Apple Lossless; rekordbox and NXS2+ players read it. | Medium | Needs an ALAC encoder (Apple's is open source) and an MP4 muxer; libsndfile doesn't do the M4A container. ffmpeg's libraries have both (Q16). |
-| **AAC (.m4a)** | out | Smaller than MP3 at equal quality; NXS2+ players read it. | Hard | No clean encoder: fdk-aac's licence is awkward for an MIT project, and platform encoders break "same output on every OS". Probably never. |
+| **AAC (.m4a)** | out | Smaller than MP3 at equal quality; NXS2+ players read it. | Links: done. Files: hard | `--format m4a` copies the AAC that YouTube and SoundCloud serve, which needs no encoder. For files there is no clean encoder: fdk-aac's licence is awkward for an MIT project, and platform encoders break "same output on every OS". Probably never. |
 | **FLAC** | in | Convert lossless downloads to MP3 for USB sticks. | v1 | Free with libsndfile; pulled into v1 in review (Q9). |
 | **ALAC / AAC (.m4a)** | in | Convert Apple-format purchases. | Done | FFmpeg's MP4 demuxer and its own AAC and ALAC decoders, as a second backend behind the `Decoder` interface (Q16). Other codecs in an MP4 are refused. |
 | **MP3** | in | Only as pass-through (copy + retag), never re-encode: lossy → lossy degrades. | Small | libsndfile reads MP3; the tool should refuse `mp3 → mp3` re-encoding unless forced. |

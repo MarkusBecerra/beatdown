@@ -22,7 +22,7 @@ flowchart LR
     cli --> plan["plan the batch<br/>find files, apply skip rules,<br/>check free space"]
     plan --> pool["worker threads<br/>one file at a time each"]
     pool --> dec["decode the source<br/>libsndfile or FFmpeg"]
-    dec --> enc["encode to a temp file<br/>LAME (MP3) or libsndfile (FLAC)"]
+    dec --> enc["encode to a temp file<br/>LAME (MP3), libsndfile (FLAC)<br/>or FFmpeg (M4A, links only)"]
     enc --> ver["verify: headers,<br/>then the audio itself"]
     ver --> ren["rename into place"]
     ren --> rep["report each file,<br/>then a summary and exit code"]
@@ -70,9 +70,10 @@ The detailed versions of this picture, with every decision point and failure pat
    - libsndfile, for WAV, AIFF and FLAC;
    - FFmpeg, for M4A, and for WebM from links.
 
-   `Encoder` has two:
+   `Encoder` has three:
    - LAME, for MP3;
-   - libsndfile, for FLAC.
+   - libsndfile, for FLAC;
+   - FFmpeg, for M4A from links: it copies the AAC instead of encoding.
 
    `Fetcher` has two, for links:
    - beatdown's own, for SoundCloud;

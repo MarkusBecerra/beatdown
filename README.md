@@ -54,7 +54,7 @@ beatdown "https://soundcloud.com/artist/some-edit" "/Volumes/USB/Edits" --format
 
 SoundCloud links work on their own. YouTube links need [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), a separate free program that does the downloading. Keep the quotes, because most shells trip over the `?` and `&` in a link.
 
-What YouTube and SoundCloud stream is lossy, so beatdown warns you every time. If a SoundCloud artist turned downloads on, `--cookies-from-browser` with yt-dlp can get the file they uploaded. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is.
+What YouTube and SoundCloud stream is lossy, so beatdown warns you every time. If a SoundCloud artist turned downloads on, `--cookies-from-browser` with yt-dlp can get the file they uploaded. `--format flac` is the better choice if your players take it: the file is bigger, but it isn't compressed a second time, as an MP3 is. `--format m4a` isn't either, and stays small: it keeps the site's own AAC audio untouched.
 
 YouTube's terms don't allow downloading, and SoundCloud's only do where the artist has turned it on. Stick to music you have permission to use.
 

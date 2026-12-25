@@ -16,7 +16,7 @@ flowchart LR
     exe --> cli11["CLI11<br/>argument parsing"]
     core --> sndfile["libsndfile<br/>WAV, AIFF, FLAC in; FLAC out;<br/>MP3 decoding via mpg123"]
     core --> lame["libmp3lame<br/>MP3 out"]
-    core --> ffmpeg["FFmpeg: libavformat,<br/>libavcodec, libavutil<br/>M4A in"]
+    core --> ffmpeg["FFmpeg: libavformat,<br/>libavcodec, libavutil<br/>M4A in; M4A out for links"]
 ```
 
 ## How the two fit together

@@ -89,6 +89,33 @@ string verify_flac_content(const fs::path& out, const fs::path& source) {
     return "";
 }
 
+// --- M4A: the same AAC packets, so both files must decode to the very same samples ---
+
+string verify_m4a_content(const fs::path& out, const fs::path& source) {
+    string error_message;
+    auto source_decoder = Decoder::open(source, error_message);
+    if (!source_decoder) return "audio content: cannot reopen source: " + error_message;
+    auto output_decoder = Decoder::open(out, error_message);
+    if (!output_decoder) return "audio content: cannot open output: " + error_message;
+    const int channels = source_decoder->info().channels;
+    if (output_decoder->info().channels != channels)
+        return "audio content: channel count " + to_string(output_decoder->info().channels) + ", expected " + to_string(channels);
+
+    const int64_t kFrames = 4096;
+    vector<float> source_buf(static_cast<size_t>(kFrames) * channels), output_buf(source_buf.size());
+    for (;;) {
+        const int64_t source_frames_read = source_decoder->read_float(source_buf.data(), kFrames);
+        const int64_t output_frames_read = output_decoder->read_float(output_buf.data(), kFrames);
+        if (source_frames_read != output_frames_read)
+            return "audio content: frame count " + to_string(output_decoder->frames_read()) + ", expected " + to_string(source_decoder->frames_read());
+        if (source_frames_read == 0) break;
+        if (!std::equal(source_buf.begin(), source_buf.begin() + source_frames_read * channels, output_buf.begin()))
+            return "audio content: mismatch within " + to_string(kFrames) + " frames before frame " + to_string(source_decoder->frames_read());
+    }
+    if (!output_decoder->read_error().empty()) return "audio content: cannot decode output: " + output_decoder->read_error();
+    return "";
+}
+
 // --- MP3: aligned, low-pass-filtered RMS level comparison + decoded-length check ---
 //
 // Task 18 fix round 1: decoded via libsndfile's mpg123-backed "mpeg" feature (through the same
@@ -291,9 +318,9 @@ ContentCheckResult verify_mp3_content(const fs::path& out, const fs::path& sourc
 }  // namespace
 
 ContentCheckResult verify_content(const fs::path& out, const EncodeSettings& settings, const fs::path& source) {
-    if (settings.format == Format::Flac) {
+    if (settings.format != Format::Mp3) {
         ContentCheckResult result;
-        result.error = verify_flac_content(out, source);
+        result.error = settings.format == Format::Flac ? verify_flac_content(out, source) : verify_m4a_content(out, source);
         return result;
     }
     return verify_mp3_content(out, source);

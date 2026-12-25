@@ -65,7 +65,8 @@ static int convert_link(const beatdown::Options& options, const string& url, boo
     }
     auto scratch = beatdown::ScratchFolder::create(error);
     if (!scratch) { reporter.error(error); return 1; }
-    auto fetcher = beatdown::make_ytdlp_fetcher(*program, cookies_from_browser, scratch->path());
+    auto fetcher = beatdown::make_ytdlp_fetcher(*program, cookies_from_browser, scratch->path(),
+                                                 options.encode.format == beatdown::Format::M4a);
     return beatdown::run_link(options, url, *site, *fetcher, *scratch, reporter, g_cancel);
 }
 
@@ -83,8 +84,8 @@ int main(int argc, char** argv) {
 
     app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link")->required();
     app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing")->required();
-    app.add_option("--format", format, "Output format: mp3 (320 kbps CBR) or flac (lossless)")
-        ->check(CLI::IsMember({"mp3", "flac"}))->default_str("mp3");
+    app.add_option("--format", format, "Output format: mp3 (320 kbps CBR), flac (lossless) or, for links only, m4a (the site's own AAC, not re-encoded)")
+        ->check(CLI::IsMember({"mp3", "flac", "m4a"}))->default_str("mp3");
     // Task 18 fix round 2: restricted to the settings the content verifier can certify soundly.
     // Below 128 kbps CBR, LAME omits its own Info/LAME tag when it won't fit in one CBR frame, so
     // mpg123 has no gapless data and returns the whole (longer, padded) stream, which always
@@ -131,13 +132,17 @@ int main(int argc, char** argv) {
     // letting it reach std::terminate.
     try {
         options.destination = expand_tilde(destination);
-        options.encode.format = format == "flac" ? beatdown::Format::Flac : beatdown::Format::Mp3;
+        options.encode.format = format == "flac" ? beatdown::Format::Flac : format == "m4a" ? beatdown::Format::M4a : beatdown::Format::Mp3;
         if (vbr >= 0) options.encode.vbr = vbr;
         options.recursive = !no_recursive;
 
         beatdown::platform::install_interrupt_handler(g_cancel);
         beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
         if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
+        if (options.encode.format == beatdown::Format::M4a) {
+            reporter.error("--format m4a only works with a YouTube or SoundCloud link; use mp3 or flac for files");
+            return 2;
+        }
         options.source = expand_tilde(source);
         return beatdown::run(options, reporter, g_cancel);
     } catch (const exception& caught) {
