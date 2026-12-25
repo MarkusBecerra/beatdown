@@ -168,3 +168,15 @@ TEST_CASE("link: --format m4a fails, leaving nothing, when the download isn't AA
     REQUIRE_THAT(setup.output.str(), ContainsSubstring("isn't AAC audio"));
     REQUIRE(fs::is_empty(setup.options.destination));
 }
+
+TEST_CASE("link: an M4A that fits isn't refused after the download") {
+    Setup setup;
+    setup.fetcher.audio = make_fragmented_m4a(setup.temp_dir.path / "site/audio.m4a", {.channels = 1, .seconds = 4.0});
+    setup.fetcher.track->seconds = 4.0;
+    setup.fetcher.track->kbps = 128;
+    setup.options.encode.format = Format::M4a;
+    setup.options.space_override_available = 90000;   // 4 s take 64 kB at 128 kbps, 128 kB at 256
+    int code = setup.run();
+    INFO(setup.output.str());
+    REQUIRE(code == 0);
+}

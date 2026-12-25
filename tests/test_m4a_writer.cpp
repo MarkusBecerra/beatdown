@@ -46,7 +46,39 @@ string audio_bytes(const fs::path& file) {
     return audio;
 }
 
+// Moves every fragment from the `first`th on later by `ticks`, in its 'tfdt' box.
+void delay_fragments(const fs::path& file, size_t first, unsigned ticks) {
+    string bytes = read_file(file);
+    size_t fragment = 0;
+    for (size_t at = 0; (at = bytes.find("tfdt", at)) != string::npos; at += 4) {
+        if (fragment++ < first) continue;
+        size_t low = at + (bytes[at + 4] == 1 ? 15 : 11);   // the last byte of a 64- or 32-bit time
+        for (unsigned carry = ticks; carry > 0; --low) {
+            carry += static_cast<unsigned char>(bytes[low]);
+            bytes[low] = static_cast<char>(carry & 0xFF);
+            carry >>= 8;
+        }
+    }
+    REQUIRE(fragment > first);
+    write_bytes(file, bytes);
+}
+
 }  // namespace
+
+TEST_CASE("AacCopier copies a stream that starts late or has a gap in its timestamps") {
+    TempDir temp_dir;
+    const fs::path out = temp_dir.path / "out.m4a";
+    for (size_t first : {0, 1}) {
+        const fs::path source = make_fragmented_m4a(temp_dir.path / "in.m4a");
+        delay_fragments(source, first, 2048);
+        REQUIRE(copy_aac(source, out) == "");
+        const bool same_bytes = audio_bytes(out) == audio_bytes(source);
+        CHECK(same_bytes);
+        CHECK(verify_content(out, kM4a, source).error == "");
+        string error;
+        CHECK(Decoder::open(out, error)->info().frames == static_cast<int64_t>(decode(source).size()) / 2);
+    }
+}
 
 TEST_CASE("AacCopier keeps the compressed audio byte for byte and the decoded length exact") {
     TempDir temp_dir;

@@ -1,4 +1,6 @@
 #include "core/m4a_writer.hpp"
+#include <algorithm>
+#include <utility>
 #include <vector>
 #include "core/unicode.hpp"
 
@@ -90,6 +92,10 @@ string AacCopier::encode(Decoder& in, const fs::path& out, const Tags& tags,
     unique_ptr<AVDictionary, DictionaryFreer> options(raw_options);
     if (header_result < 0) return failure("cannot write M4A", header_result);
 
+    // Packets are laid end to end, as they decode: a stream can start late or have gaps in its
+    // timestamps. Only a negative start is kept, since that marks the encoder's priming.
+    int64_t next_pts = 0;
+    bool first = true;
     // Where the decoded audio ends. The file's length comes from the last packet's duration, and what
     // the source gives for that can count the encoder's padding, or leave out audio that decoded.
     const int64_t end = av_rescale_q(in.frames_read(), AVRational{1, in.info().sample_rate}, source.time_base);
@@ -109,7 +115,10 @@ string AacCopier::encode(Decoder& in, const fs::path& out, const Tags& tags,
         if (result == AVERROR_EOF) break;
         if (result < 0) return failure("cannot read the source", result);
         if (packet->stream_index != source_index) { av_packet_unref(packet.get()); continue; }
-        if (packet->pts >= end) break;   // nothing but padding from here on
+        if (std::exchange(first, false)) next_pts = std::min<int64_t>(packet->pts, 0);
+        if (next_pts >= end) break;   // nothing but padding from here on
+        packet->pts = packet->dts = next_pts;
+        next_pts += packet->duration;
         if (last->data)
             if (string error = write(*last); !error.empty()) return error;
         av_packet_move_ref(last.get(), packet.get());

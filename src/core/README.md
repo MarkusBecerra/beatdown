@@ -137,7 +137,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 - **`space.{hpp,cpp}`**: the free-space check.
   - An MP3 estimate is duration × bitrate; VBR assumes 256 kbps.
   - A FLAC estimate is 70% of the uncompressed audio size.
-  - An M4A estimate assumes 256 kbps, the most either site serves. `run_link()` uses the stream's own bitrate instead when the site gives it.
+  - An M4A estimate assumes 256 kbps, the most either site serves. `run_link()` uses the stream's own bitrate instead when the site gives it, and `run()` the size of the download.
   - The run needs the estimate plus a 10% margin.
 
 ### Reading sources
@@ -197,6 +197,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
 - **`m4a_writer.{hpp,cpp}`**: `AacCopier`, behind `--format m4a`. It moves AAC packets into a new file without re-encoding them, and refuses any other codec.
   - Sites serve a *fragmented* MP4, with its index spread through the file. This writes one index, in front of the audio, as iTunes does.
   - It reads the source through its `Decoder` first. That finds damage before anything is written, and gives the exact length, so the new file leaves out the encoder's padding.
+  - It lays the packets end to end, since a stream can start late or have gaps in its timestamps.
 
 ### Checking outputs
 
