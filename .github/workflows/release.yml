@@ -150,6 +150,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }   # with pipefail, which the default shell leaves out
     env: { HOMEBREW_NO_ANALYTICS: 1, HOMEBREW_NO_AUTO_UPDATE: 1 }
     steps:
       - uses: actions/checkout@v7
@@ -165,11 +166,11 @@ jobs:
           brew tap-new --no-git beatdown/check
           formula="$(brew --repository beatdown/check)/Formula/beatdown.rb"
           packaging/homebrew/render.sh "$version" "$NAME" "file://$PWD/archives" archives | tee "$formula"
-      - run: brew style beatdown/check/beatdown
       - run: brew install beatdown/check/beatdown
       - run: brew test beatdown/check/beatdown
       - name: Check that yt-dlp and Deno came along
         run: beatdown --version && yt-dlp --version && deno --version
+      - run: brew style beatdown/check/beatdown
 
   publish:
     needs: [linux, macos, windows, homebrew]
@@ -182,6 +183,7 @@ jobs:
         with: { merge-multiple: true }
       - run: sha256sum *.tar.gz *.zip | tee SHA256SUMS.txt
       - name: Write the Homebrew formula
+        shell: bash   # with pipefail
         run: packaging/homebrew/render.sh "${GITHUB_REF_NAME#v}" "$NAME" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" . | tee beatdown.rb
       # A draft: check the files on the release page, then press Publish.
       - uses: softprops/action-gh-release@v3

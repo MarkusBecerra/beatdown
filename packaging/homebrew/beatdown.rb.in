@@ -6,12 +6,18 @@ class Beatdown < Formula
   license all_of: ["MIT", "LGPL-2.0-only", "LGPL-2.1-or-later", "BSD-3-Clause", "curl", "Zlib", "Apache-2.0"]
 
   on_macos do
-    url "@BASE_URL@/@NAME@-macos-universal.tar.gz"
-    sha256 "@SHA256_MACOS_UNIVERSAL@"
-
-    # YouTube links need yt-dlp, which brings Deno. Homebrew would compile Deno on an Intel Mac.
     on_arm do
-      depends_on "yt-dlp"
+      url "@BASE_URL@/@NAME@-macos-universal.tar.gz"
+      sha256 "@SHA256_MACOS_UNIVERSAL@"
+
+      # YouTube links need yt-dlp, which brings Deno. On older Macs, Homebrew would compile Deno.
+      on_sequoia :or_newer do
+        depends_on "yt-dlp"
+      end
+    end
+    on_intel do
+      url "@BASE_URL@/@NAME@-macos-universal.tar.gz"
+      sha256 "@SHA256_MACOS_UNIVERSAL@"
     end
   end
 

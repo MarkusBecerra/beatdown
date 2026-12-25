@@ -10,20 +10,7 @@ It runs on macOS, Windows and Linux. Everything happens on your own machine, and
 
 ## Install
 
-On a Mac with Apple Silicon, or on Linux, use [Homebrew](https://brew.sh). It also installs what YouTube links need:
-
-```
-brew install markusbecerra/tap/beatdown
-```
-
-On Windows or an Intel Mac, download the archive for your system from [Releases](https://github.com/MarkusBecerra/beatdown/releases) and unpack it. It's one program with nothing else to install, except [for YouTube links](#from-a-link). The program isn't signed, so your system may refuse to open it the first time:
-
-- **Windows:** choose **More info**, then **Run anyway**.
-- **Mac:** run `xattr -d com.apple.quarantine beatdown` in the folder you unpacked.
-
-### Build it yourself
-
-You'll need CMake 3.25 or newer, Ninja and a C++20 compiler, plus a few tools that the dependencies need to build. On macOS:
+There are no prebuilt binaries yet, so for now you build it yourself. You'll need CMake 3.25 or newer, Ninja and a C++20 compiler, plus a few tools that the dependencies need to build. On macOS:
 
 ```
 brew install cmake ninja pkg-config autoconf automake libtool nasm
