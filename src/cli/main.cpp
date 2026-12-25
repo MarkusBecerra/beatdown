@@ -42,13 +42,13 @@ static fs::path expand_tilde(const string& raw_path) {
 static atomic<bool> g_cancel{false};
 
 // A link instead of a folder: everything run() doesn't need to know about, then run_link().
-static int convert_link(const beatdown::Options& options, const string& url, const string& yt_dlp, const string& cookies_from_browser,
-                        beatdown::Reporter& reporter) {
+static int convert_link(const beatdown::Options& options, const string& url, bool use_yt_dlp, const string& yt_dlp,
+                        const string& cookies_from_browser, beatdown::Reporter& reporter) {
     string error;
     optional<beatdown::Site> site = beatdown::parse_link(url, error);
     if (!site) { reporter.error(error); return 2; }
-    // yt-dlp is the one that can sign in, and asking for it by name is asking for it.
-    if (*site == beatdown::Site::SoundCloud && yt_dlp.empty() && cookies_from_browser.empty()) {
+    // yt-dlp is the one that can sign in, and saying where it is counts as asking for it.
+    if (*site == beatdown::Site::SoundCloud && !use_yt_dlp && yt_dlp.empty() && cookies_from_browser.empty()) {
         auto scratch = beatdown::ScratchFolder::create(error);
         if (!scratch) { reporter.error(error); return 1; }
         beatdown::CurlClient http(g_cancel, beatdown::is_soundcloud_url);
@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     beatdown::Options options;
     string source, destination, format = "mp3", yt_dlp, cookies_from_browser;
     int vbr = -1;
-    bool no_recursive = false;
+    bool no_recursive = false, use_yt_dlp = false;
 
     app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link")->required();
     app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing")->required();
@@ -108,7 +108,8 @@ int main(int argc, char** argv) {
     // "--strip-suffix Y" would fail to parse with "At most 1 required but received 2" instead of
     // appending a second entry.
     app.add_option("--strip-suffix", options.strip_suffixes, "Drop trailing text from the derived Title (repeatable)")->allow_extra_args(false);
-    app.add_option("--yt-dlp", yt_dlp, "The yt-dlp program for YouTube links (default: the one on your PATH); if given, SoundCloud links use it too");
+    app.add_flag("--use-yt-dlp", use_yt_dlp, "Download SoundCloud links with yt-dlp too, instead of beatdown's own downloader");
+    app.add_option("--yt-dlp", yt_dlp, "Where the yt-dlp program is (default: the one on your PATH); implies --use-yt-dlp");
     app.add_option("--cookies-from-browser", cookies_from_browser, "Download links signed in as you are in this browser, e.g. firefox (passed on to yt-dlp)");
     app.add_flag("--dry-run", options.dry_run, "Show the plan, write nothing");
     auto* quiet = app.add_flag("--quiet", options.quiet, "Only the summary and failures");
@@ -136,7 +137,7 @@ int main(int argc, char** argv) {
 
         beatdown::platform::install_interrupt_handler(g_cancel);
         beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
-        if (beatdown::is_url(source)) return convert_link(options, source, yt_dlp, cookies_from_browser, reporter);
+        if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
         options.source = expand_tilde(source);
         return beatdown::run(options, reporter, g_cancel);
     } catch (const exception& caught) {
