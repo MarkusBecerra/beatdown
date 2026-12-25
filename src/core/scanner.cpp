@@ -78,7 +78,8 @@ string overwrites_a_source(const fs::path& output, const unordered_set<platform:
 // Pairs an audio input with its output path; anything else is only counted.
 void collect(const fs::path& file, const fs::path& rel_dir, const Options& options, vector<Job>& jobs, int& ignored) {
     string name = path_to_utf8(file.filename());
-    if (name.starts_with("._") || !is_audio_input(file)) { ++ignored; return; }
+    // A downloaded file is audio whatever it's called: its name is made from the track's title.
+    if (!options.link && (name.starts_with("._") || !is_audio_input(file))) { ++ignored; return; }
     Job job;
     job.source = file;
     // R-E: When rel_dir is "." (or empty), use empty path so output is destination / filename

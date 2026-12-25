@@ -6,7 +6,7 @@ CMake compiles exactly one implementation file: `win.cpp` on Windows and `posix.
 
 ## `platform.hpp`: the interface
 
-Four functions and one struct, all in `namespace beatdown::platform`:
+Six functions and one struct, all in `namespace beatdown::platform`:
 
 | Function | What it's for |
 |---|---|
@@ -14,6 +14,8 @@ Four functions and one struct, all in `namespace beatdown::platform`:
 | `console_utf8()` | Makes the console print UTF-8. |
 | `sf_open_path(path, mode, info)` | Opens a file with libsndfile given a `std::filesystem::path`, whatever characters the name contains. |
 | `file_id(path)` | Returns a file's identity (a `FileId`), or nothing if it can't be read. |
+| `find_program(name)` | Finds a program on `PATH`, never in the current folder. |
+| `run_program(...)` | Runs a program without a shell, with its output going to files, and stops it on Ctrl-C. On Windows it runs in a job object, so whatever it started stops too. |
 
 **`FileId`** holds two 64-bit numbers that identify a file on disk:
 - On POSIX, the device number and inode (`st_dev`/`st_ino`).

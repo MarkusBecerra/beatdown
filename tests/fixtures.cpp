@@ -55,7 +55,7 @@ string av_error_text(int code) {
 }
 
 void check(int result, const string& what) {
-    if (result < 0) throw runtime_error("make_m4a: " + what + ": " + av_error_text(result));
+    if (result < 0) throw runtime_error("fixture: " + what + ": " + av_error_text(result));
 }
 }  // namespace
 
@@ -113,33 +113,36 @@ vector<int32_t> alac_samples(const FixtureSpec& spec) {
     return samples;
 }
 
-fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec, bool moov_first) {
+namespace {
+// Encodes `spec`'s sine with the FFmpeg encoder and muxer of those names; `muxer_options` is an
+// FFmpeg "key=value:key=value" list.
+fs::path make_with_ffmpeg(const fs::path& file, const string& encoder_name, const char* muxer_name, const FixtureSpec& spec, const char* muxer_options) {
     av_log_set_level(AV_LOG_QUIET);
     fs::create_directories(file.parent_path());
     const string utf8_path = beatdown::path_to_utf8(file);
-    const char* encoder_name = codec == M4aCodec::Aac ? "aac" : codec == M4aCodec::Alac ? "alac" : "ac3";
-    const AVCodec* encoder = avcodec_find_encoder_by_name(encoder_name);
-    if (!encoder) throw runtime_error(string("make_m4a: FFmpeg has no ") + encoder_name + " encoder");
+    const AVCodec* encoder = avcodec_find_encoder_by_name(encoder_name.c_str());
+    if (!encoder) throw runtime_error("fixture: FFmpeg has no " + encoder_name + " encoder");
 
     AVFormatContext* raw_output = nullptr;
-    check(avformat_alloc_output_context2(&raw_output, nullptr, codec == M4aCodec::Ac3 ? "mp4" : "ipod", utf8_path.c_str()), "output context");
+    check(avformat_alloc_output_context2(&raw_output, nullptr, muxer_name, utf8_path.c_str()), "output context");
     auto close_output = [](AVFormatContext* context) { if (context->pb) avio_closep(&context->pb); avformat_free_context(context); };
     unique_ptr<AVFormatContext, decltype(close_output)> output(raw_output, close_output);
     auto free_codec = [](AVCodecContext* context) { avcodec_free_context(&context); };
     unique_ptr<AVCodecContext, decltype(free_codec)> context(avcodec_alloc_context3(encoder), free_codec);
 
-    const bool alac = codec == M4aCodec::Alac, alac16 = alac && alac_bits(spec) == 16;
+    const bool alac = encoder_name == "alac", alac16 = alac && alac_bits(spec) == 16;
     context->sample_rate = spec.rate;
     av_channel_layout_default(&context->ch_layout, spec.channels);
     context->sample_fmt = alac ? (alac16 ? AV_SAMPLE_FMT_S16P : AV_SAMPLE_FMT_S32P) : AV_SAMPLE_FMT_FLTP;
     if (alac && !alac16) context->bits_per_raw_sample = 24;
     if (!alac) context->bit_rate = 128000 * spec.channels;
     context->time_base = AVRational{1, spec.rate};
+    context->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;   // FFmpeg's own Opus and Vorbis encoders are marked experimental
     if (output->oformat->flags & AVFMT_GLOBALHEADER) context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
-    check(avcodec_open2(context.get(), encoder, nullptr), string("open ") + encoder_name + " encoder");
+    check(avcodec_open2(context.get(), encoder, nullptr), "open " + encoder_name + " encoder");
 
     AVStream* stream = avformat_new_stream(output.get(), nullptr);
-    if (!stream) throw runtime_error("make_m4a: new stream");
+    if (!stream) throw runtime_error("fixture: new stream");
     check(avcodec_parameters_from_context(stream->codecpar, context.get()), "stream parameters");
     stream->time_base = context->time_base;
     auto tag = [&](const char* key, const optional<string>& value) { if (value) av_dict_set(&output->metadata, key, value->c_str(), 0); };
@@ -153,7 +156,7 @@ fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec,
 
     check(avio_open(&output->pb, utf8_path.c_str(), AVIO_FLAG_WRITE), "open " + utf8_path);
     AVDictionary* options = nullptr;
-    if (moov_first) av_dict_set(&options, "movflags", "+faststart", 0);
+    check(av_dict_parse_string(&options, muxer_options, "=", ":", 0), "muxer options");
     int header_result = avformat_write_header(output.get(), &options);
     av_dict_free(&options);
     check(header_result, "write header");
@@ -204,4 +207,77 @@ fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec,
     drain();
     check(av_write_trailer(output.get()), "write trailer");
     return file;
+}
+}  // namespace
+
+fs::path make_m4a(const fs::path& file, M4aCodec codec, const FixtureSpec& spec, bool moov_first) {
+    const char* encoder_name = codec == M4aCodec::Aac ? "aac" : codec == M4aCodec::Alac ? "alac" : "ac3";
+    return make_with_ffmpeg(file, encoder_name, codec == M4aCodec::Ac3 ? "mp4" : "ipod", spec, moov_first ? "movflags=+faststart" : "");
+}
+
+fs::path make_fragmented_m4a(const fs::path& file, const FixtureSpec& spec, const char* extra_movflags) {
+    // frag_duration, in microseconds, because frag_keyframe only splits video. skip_trailer: no
+    // index of the fragments at the end of the file, since the sites don't write one either.
+    const string options = string("frag_duration=500000:movflags=+frag_keyframe+default_base_moof+skip_trailer") + extra_movflags;
+    return make_with_ffmpeg(file, "aac", "mp4", spec, options.c_str());
+}
+
+fs::path make_webm(const fs::path& file, WebmCodec codec, const FixtureSpec& spec) {
+    return make_with_ffmpeg(file, codec == WebmCodec::Opus ? "opus" : "vorbis", "webm", spec, "");
+}
+
+vector<string> split_fragments(const fs::path& m4a) {
+    av_log_set_level(AV_LOG_QUIET);
+    AVFormatContext* raw_input = nullptr;
+    check(avformat_open_input(&raw_input, beatdown::path_to_utf8(m4a).c_str(), nullptr, nullptr), "open input");
+    auto close_input = [](AVFormatContext* context) { avformat_close_input(&context); };
+    unique_ptr<AVFormatContext, decltype(close_input)> input(raw_input, close_input);
+
+    AVFormatContext* raw_output = nullptr;
+    check(avformat_alloc_output_context2(&raw_output, nullptr, "mp4", nullptr), "output context");
+    auto free_output = [](AVFormatContext* context) { avformat_free_context(context); };
+    unique_ptr<AVFormatContext, decltype(free_output)> output(raw_output, free_output);
+    AVStream* stream = avformat_new_stream(output.get(), nullptr);
+    if (!stream) throw runtime_error("split_fragments: new stream");
+    check(avcodec_parameters_copy(stream->codecpar, input->streams[0]->codecpar), "stream parameters");
+    stream->codecpar->codec_tag = 0;
+    stream->time_base = input->streams[0]->time_base;
+
+    // Everything written since the last call. With frag_custom, FFmpeg ends a piece only when told to.
+    vector<string> pieces;
+    auto take_piece = [&] {
+        uint8_t* bytes = nullptr;
+        const int size = avio_close_dyn_buf(output->pb, &bytes);
+        output->pb = nullptr;
+        if (size > 0) pieces.emplace_back(reinterpret_cast<const char*>(bytes), static_cast<size_t>(size));
+        av_free(bytes);
+    };
+    check(avio_open_dyn_buf(&output->pb), "open buffer");
+    AVDictionary* options = nullptr;
+    av_dict_set(&options, "movflags", "empty_moov+default_base_moof+frag_custom+skip_trailer", 0);
+    const int header_result = avformat_write_header(output.get(), &options);
+    av_dict_free(&options);
+    check(header_result, "write header");
+    take_piece();
+
+    auto free_packet = [](AVPacket* packet) { av_packet_free(&packet); };
+    unique_ptr<AVPacket, decltype(free_packet)> packet(av_packet_alloc(), free_packet);
+    const AVRational from = input->streams[0]->time_base;
+    double piece_end = 1.0;
+    check(avio_open_dyn_buf(&output->pb), "open buffer");
+    while (av_read_frame(input.get(), packet.get()) >= 0) {
+        if (packet->pts * av_q2d(from) >= piece_end) {
+            check(av_write_frame(output.get(), nullptr), "end piece");
+            take_piece();
+            check(avio_open_dyn_buf(&output->pb), "open buffer");
+            piece_end += 1.0;
+        }
+        av_packet_rescale_ts(packet.get(), from, stream->time_base);
+        packet->stream_index = 0;
+        check(av_write_frame(output.get(), packet.get()), "write packet");
+        av_packet_unref(packet.get());
+    }
+    check(av_write_trailer(output.get()), "write trailer");
+    take_piece();
+    return pieces;
 }

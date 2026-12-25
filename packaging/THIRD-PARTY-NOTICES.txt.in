@@ -1,0 +1,34 @@
+beatdown @BEATDOWN_VERSION@: third-party notices
+===================================
+
+beatdown itself is released under the MIT licence (see LICENSE.txt). This
+executable also contains code from the libraries listed below, linked in
+statically. Each library's full licence and copyright notice is in the
+licenses/ folder next to this file.
+
+LGPL libraries
+--------------
+
+@BEATDOWN_LGPL_LINES@
+FFmpeg is built with only libavformat, libavcodec, libswresample and
+libavutil, and without any of its GPL or non-free parts.
+
+The LGPL lets you replace these libraries with your own builds. To relink
+beatdown against modified versions:
+
+  1. Clone the source for this release, with its submodules:
+       git clone --recursive --branch v@BEATDOWN_VERSION@ https://github.com/MarkusBecerra/beatdown
+  2. The external/vcpkg submodule pins the exact library versions and build
+     flags used for this binary. Change the library you want to replace, for
+     example with a vcpkg overlay port.
+  3. Rebuild with the CMake preset this binary was built with (listed in
+     .github/workflows/release.yml), for example:
+       cmake --preset default
+       cmake --build --preset default
+
+BSD- and MIT-licensed libraries
+-------------------------------
+
+@BEATDOWN_BSD_LINES@
+Their licences require the copyright notices in licenses/ to be distributed
+with the binary. Keep that folder with the executable if you pass it on.

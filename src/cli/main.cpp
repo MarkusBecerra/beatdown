@@ -1,10 +1,12 @@
 #include <CLI/CLI.hpp>
+#include "core/link_runner.hpp"
 #include "core/options.hpp"
 #include "core/platform/platform.hpp"
 #include "core/report.hpp"
 #include "core/runner.hpp"
 #include "core/unicode.hpp"
 #include "core/version.hpp"
+#include "core/ytdlp_fetcher.hpp"
 
 // main.cpp's own code lives at global scope (not inside `namespace beatdown`), so it can't reach
 // core/std_names.hpp's beatdown-scoped using-declarations; core/report.hpp pulls that header in
@@ -15,6 +17,7 @@ using std::cerr;
 using std::cout;
 using std::exception;
 using std::getenv;
+using std::optional;
 using std::string;
 
 namespace fs = std::filesystem;
@@ -36,6 +39,26 @@ static fs::path expand_tilde(const string& raw_path) {
 
 static atomic<bool> g_cancel{false};
 
+// A link instead of a folder: everything run() doesn't need to know about, then run_link().
+static int convert_link(const beatdown::Options& options, const string& url, const string& yt_dlp, const string& cookies_from_browser,
+                        beatdown::Reporter& reporter) {
+    string error;
+    optional<beatdown::Site> site = beatdown::parse_link(url, error);
+    if (!site) { reporter.error(error); return 2; }
+    std::error_code fs_error;
+    optional<fs::path> program = yt_dlp.empty() ? beatdown::platform::find_program("yt-dlp") : fs::absolute(expand_tilde(yt_dlp), fs_error);
+    if (!program || !fs::is_regular_file(*program, fs_error)) {
+        reporter.error(yt_dlp.empty() ? "links need yt-dlp, a separate free program, and it isn't on your PATH. "
+                                        "See https://github.com/yt-dlp/yt-dlp/wiki/Installation, or say where it is with --yt-dlp PATH"
+                                      : "there is no yt-dlp program at " + yt_dlp);
+        return 2;
+    }
+    auto scratch = beatdown::ScratchFolder::create(error);
+    if (!scratch) { reporter.error(error); return 1; }
+    auto fetcher = beatdown::make_ytdlp_fetcher(*program, cookies_from_browser, scratch->path());
+    return beatdown::run_link(options, url, *site, *fetcher, *scratch, reporter, g_cancel);
+}
+
 // A function-try-block: the catch clauses at the bottom cover the whole body, including CLI11's
 // setup calls above the parse, so no exception can reach std::terminate. Past parsing, an
 // exception is a bug rather than a usage error, so the handlers say so and exit 1.
@@ -47,11 +70,11 @@ int main(int argc, char** argv) try {
     app.get_formatter()->column_width(22);
 
     beatdown::Options options;
-    string source, destination, format = "mp3";
+    string source, destination, format = "mp3", yt_dlp, cookies_from_browser;
     int vbr = -1;
     bool no_recursive = false;
 
-    app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files")->required();
+    app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link")->required();
     app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing")->required();
     app.add_option("--format", format, "Output format: mp3 (320 kbps CBR) or flac (lossless)")
         ->check(CLI::IsMember({"mp3", "flac"}))->default_str("mp3");
@@ -78,6 +101,8 @@ int main(int argc, char** argv) try {
     // "--strip-suffix Y" would fail to parse with "At most 1 required but received 2" instead of
     // appending a second entry.
     app.add_option("--strip-suffix", options.strip_suffixes, "Drop trailing text from the derived Title (repeatable)")->allow_extra_args(false);
+    app.add_option("--yt-dlp", yt_dlp, "The yt-dlp program that downloads links (default: the one on your PATH)");
+    app.add_option("--cookies-from-browser", cookies_from_browser, "Download links signed in as you are in this browser, e.g. firefox (passed on to yt-dlp)");
     app.add_flag("--dry-run", options.dry_run, "Show the plan, write nothing");
     auto* quiet = app.add_flag("--quiet", options.quiet, "Only the summary and failures");
     auto* verbose = app.add_flag("--verbose", options.verbose, "Encoder settings and skipped files");
@@ -94,7 +119,6 @@ int main(int argc, char** argv) try {
         return 2;
     }
 
-    options.source = expand_tilde(source);
     options.destination = expand_tilde(destination);
     options.encode.format = format == "flac" ? beatdown::Format::Flac : beatdown::Format::Mp3;
     if (vbr >= 0) options.encode.vbr = vbr;
@@ -102,6 +126,8 @@ int main(int argc, char** argv) try {
 
     beatdown::platform::install_interrupt_handler(g_cancel);
     beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
+    if (beatdown::is_url(source)) return convert_link(options, source, yt_dlp, cookies_from_browser, reporter);
+    options.source = expand_tilde(source);
     return beatdown::run(options, reporter, g_cancel);
 } catch (const exception& caught) {
     cerr << "beatdown: internal error: " << caught.what() << "\n";

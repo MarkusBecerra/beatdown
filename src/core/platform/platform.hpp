@@ -20,6 +20,20 @@ struct FileId {
 
 // nullopt if `path` doesn't exist or its identity can't be queried.
 optional<FileId> file_id(const fs::path& path);
+
+// The full path of program `name` ("yt-dlp", without ".exe") from the PATH variable, or nullopt.
+// Relative PATH entries are ignored and the current folder is never searched, so a file planted in
+// a downloads folder can't be picked up. On Windows only .exe files count: .bat and .cmd files run
+// through cmd.exe, which has its own quoting rules and could turn a link into a command.
+optional<fs::path> find_program(string_view name);
+
+// Runs `program` with `args` (UTF-8) and waits for it. No shell is involved: every argument
+// arrives exactly as given. Its stdin is empty; stdout and stderr go to the two files, which are
+// created or replaced; on Windows it also starts in stdout_file's folder. When `cancel` becomes true the program, and on Windows everything it
+// started, is stopped. Returns its exit code (128 + signal if a signal ended it), or nullopt with
+// `error` set if it couldn't be started. After a cancel the return value means nothing.
+optional<int> run_program(const fs::path& program, const vector<string>& args, const fs::path& stdout_file,
+                          const fs::path& stderr_file, const atomic<bool>& cancel, string& error);
 }  // namespace beatdown::platform
 
 // A template specialization of std::hash must be declared inside namespace std -- there is no way

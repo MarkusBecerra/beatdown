@@ -5,5 +5,5 @@
 using std::string;
 
 TEST_CASE("version string is the project version") {
-    REQUIRE(string(beatdown::version()) == "0.1.0");
+    REQUIRE(string(beatdown::version()) == "0.2.0");
 }

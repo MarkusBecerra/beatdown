@@ -24,7 +24,7 @@ static fs::path existing_destination_dir(const fs::path& destination, error_code
 // R25: only the last path component may be created; a missing parent means an unmounted drive or
 // a typo. Finding 3: validation no longer creates anything — creation is deferred until after the
 // space check passes, so a refused (or dry) run never leaves a stray empty folder behind.
-static bool validate_destination(const Options& options, Reporter& reporter) {
+bool validate_destination(const Options& options, Reporter& reporter) {
     error_code fs_error;
     if (fs::is_directory(options.destination, fs_error)) return true;
     if (fs::exists(options.destination, fs_error)) { reporter.error("destination is not a directory: " + path_to_utf8(options.destination)); return false; }
@@ -42,6 +42,34 @@ static bool create_destination(const Options& options, Reporter& reporter) {
     fs::create_directory(options.destination, fs_error);
     if (fs_error) { reporter.error("cannot create " + path_to_utf8(options.destination) + ": " + fs_error.message()); return false; }
     return true;
+}
+
+bool has_free_space(const Options& options, int64_t estimated_bytes, Reporter& reporter) {
+    // Finding 3: measure the directory that actually exists today (see existing_destination_dir);
+    // the destination itself is deliberately not created yet, so this must never be it directly
+    // unless it already existed before this run.
+    error_code fs_error;
+    fs::path space_dir = existing_destination_dir(options.destination, fs_error);
+    int64_t available = 0;
+    if (options.space_override_available) {
+        available = *options.space_override_available;
+    } else {
+        string space_err;
+        available = available_bytes(space_dir, space_err);
+        if (!space_err.empty()) {
+            // Can't tell either way (e.g. a race removed the directory just validated above);
+            // warn and proceed rather than block the whole batch on an unmeasurable check.
+            reporter.error("cannot check free space on " + path_to_utf8(space_dir) + ": " + space_err);
+            return true;
+        }
+    }
+    SpaceCheck space_check = check_space(estimated_bytes, available);
+    reporter.space(space_check, options.dry_run);
+    // R28: refuse before writing anything, including creating the destination folder itself (still
+    // not created at this point unless it already existed) — applies to a dry run too, since a dry
+    // run previews exactly what the real run would do.
+    if (!space_check.ok) reporter.error("refusing to start: not enough free space on the destination");
+    return space_check.ok;
 }
 
 int run(const Options& options, Reporter& reporter, atomic<bool>& cancel, ConvertFn convert) {
@@ -78,38 +106,11 @@ int run(const Options& options, Reporter& reporter, atomic<bool>& cancel, Conver
         estimate_total += estimates[index];
     }
 
-    // Finding 3: measure the directory that actually exists today (see existing_destination_dir);
-    // the destination itself is deliberately not created yet, so this must never be it directly
-    // unless it already existed before this run.
-    fs::path space_dir = existing_destination_dir(resolved_options.destination, fs_error);
-    bool space_known = true;
-    int64_t available = 0;
-    SpaceCheck space_check{};
-    if (resolved_options.space_override_available) {
-        available = *resolved_options.space_override_available;
-    } else {
-        string space_err;
-        available = available_bytes(space_dir, space_err);
-        if (!space_err.empty()) {
-            // Can't tell either way (e.g. a race removed the directory just validated above);
-            // warn and proceed rather than block the whole batch on an unmeasurable check.
-            reporter.error("cannot check free space on " + path_to_utf8(space_dir) + ": " + space_err);
-            space_known = false;
-        }
-    }
-    if (space_known) {
-        space_check = check_space(estimate_total, available);
-        reporter.space(space_check, resolved_options.dry_run);
-        if (!space_check.ok) {
-            // R28: refuse before writing anything, including creating the destination folder
-            // itself (still not created at this point unless it already existed) — applies to a
-            // dry run too, since a dry run previews exactly what the real run would do.
-            reporter.error("refusing to start: not enough free space on the destination");
-            summary.space_refused = true;
-            summary.elapsed = chrono::duration_cast<chrono::milliseconds>(chrono::steady_clock::now() - start_time);
-            reporter.summary(summary);
-            return summary.exit_code();
-        }
+    if (!has_free_space(resolved_options, estimate_total, reporter)) {
+        summary.space_refused = true;
+        summary.elapsed = chrono::duration_cast<chrono::milliseconds>(chrono::steady_clock::now() - start_time);
+        reporter.summary(summary);
+        return summary.exit_code();
     }
     if (resolved_options.dry_run) {
         // A2: report the projection per job, in plan order, and never call file() for a dry run.

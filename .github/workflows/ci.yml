@@ -12,6 +12,8 @@ jobs:
         include:
           - os: ubuntu-22.04
             bootstrap: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          - os: ubuntu-22.04-arm
+            bootstrap: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
           - os: macos-latest
             bootstrap: ./external/vcpkg/bootstrap-vcpkg.sh -disableMetrics
           - os: windows-latest
@@ -29,9 +31,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .vcpkg-cache
-          key: vcpkg-${{ runner.os }}-default-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-default-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
-            vcpkg-${{ runner.os }}-default-
+            vcpkg-${{ runner.os }}-${{ runner.arch }}-default-
       - name: Install build tools (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build autoconf automake libtool pkg-config nasm
