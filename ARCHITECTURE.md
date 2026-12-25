@@ -6,9 +6,9 @@ This is the map of the repository: what's where, how the pieces fit, and where t
 
 ## What beatdown is
 
-A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless), or downloads a YouTube or SoundCloud link through yt-dlp first.
+A command-line tool that batch-converts a folder of audio files into 320 kbps MP3s (or FLAC) for DJ use in rekordbox. It reads WAV, AIFF, FLAC and M4A (AAC or Apple Lossless), or downloads a SoundCloud link, or a YouTube one through yt-dlp, first.
 
-It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Only links need another program, yt-dlp. Its defining promises:
+It is written in C++20 and runs on macOS, Windows and Linux. Each platform gets one self-contained executable, with every library linked in. Only YouTube links need another program, yt-dlp. Its defining promises:
 - **Source files are never modified.**
 - **A half-written output never appears under its real name.**
 - **An output never overwrites a source.**
@@ -74,7 +74,9 @@ The detailed versions of this picture, with every decision point and failure pat
    - LAME, for MP3;
    - libsndfile, for FLAC.
 
-   `Fetcher` has one, yt-dlp, for links.
+   `Fetcher` has two, for links:
+   - beatdown's own, for SoundCloud;
+   - yt-dlp, for YouTube and for signed-in downloads.
 
    Adding a format means adding a backend, not changing the pipeline.
 4. **Parallel, one file per thread.** A small thread pool runs one conversion per worker. The few shared hazards each have a guard:

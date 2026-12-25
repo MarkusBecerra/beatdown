@@ -35,12 +35,6 @@ optional<string> parse_date(const string& text) {
     return nullopt;
 }
 
-// "Artist - Song" by "Artist" is just "Song".
-string without_artist(const string& title, const string& artist) {
-    string prefix = artist + " - ";
-    return title.size() > prefix.size() && title.starts_with(prefix) ? title.substr(prefix.size()) : title;
-}
-
 Tags tags_from_fields(const vector<string>& fields) {
     Tags tags;
     const string& artist = fields[kArtist];

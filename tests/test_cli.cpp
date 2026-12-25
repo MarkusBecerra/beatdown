@@ -153,6 +153,27 @@ TEST_CASE("cli: converts a SoundCloud link through yt-dlp") {
     REQUIRE_THAT(result.output, ContainsSubstring("this is lossy audio from SoundCloud (AAC, about 160 kbps)"));
 }
 
+TEST_CASE("cli: --use-yt-dlp sends a SoundCloud link to the yt-dlp on the PATH") {
+    TempDir temp_dir;
+    const string link = "https://soundcloud.com/dj/some-edit", out = (temp_dir.path / "out").string();
+    make_fragmented_m4a(temp_dir.path / "audio.m4a", {.seconds = 1.0});
+    write_bytes(temp_dir.path / "info.txt", "id=1\ntitle=DJ Name - Some Edit\nuploader=dj\nduration=1.0\nacodec=mp4a.40.2\nabr=160\nformat_id=hls_aac_160k\n");
+    ScopedEnv info("FAKE_YT_DLP_INFO", temp_dir.path / "info.txt");
+    ScopedEnv audio("FAKE_YT_DLP_AUDIO", temp_dir.path / "audio.m4a");
+    ScopedEnv path("PATH", temp_dir.path / "bin");
+
+    auto missing = run_cli({"--use-yt-dlp", link, out}, temp_dir.path / "1.log");
+    REQUIRE(missing.code == 2);
+    REQUIRE_THAT(missing.output, ContainsSubstring("needs yt-dlp"));
+
+    fs::create_directories(temp_dir.path / "bin");
+    fs::copy_file(FAKE_YT_DLP, temp_dir.path / "bin" / (string("yt-dlp") + fs::path(FAKE_YT_DLP).extension().string()));
+    auto result = run_cli({"--use-yt-dlp", link, out}, temp_dir.path / "2.log");
+    INFO(result.output);
+    REQUIRE(result.code == 0);
+    REQUIRE(fs::exists(temp_dir.path / "out/DJ Name - Some Edit.mp3"));
+}
+
 TEST_CASE("cli: a link without yt-dlp, or to an unsupported page, exits 2") {
     TempDir temp_dir;
     string out = (temp_dir.path / "out").string();
@@ -160,7 +181,7 @@ TEST_CASE("cli: a link without yt-dlp, or to an unsupported page, exits 2") {
         ScopedEnv path("PATH", temp_dir.path);
         auto result = run_cli({"https://youtu.be/abc", out}, temp_dir.path / "1.log");
         REQUIRE(result.code == 2);
-        REQUIRE_THAT(result.output, ContainsSubstring("links need yt-dlp"));
+        REQUIRE_THAT(result.output, ContainsSubstring("needs yt-dlp"));
     }
     auto missing = run_cli({"https://youtu.be/abc", out, "--yt-dlp", (temp_dir.path / "nope").string()}, temp_dir.path / "2.log");
     REQUIRE(missing.code == 2);

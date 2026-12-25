@@ -27,6 +27,8 @@ optional<string> client_id_from_script(string_view javascript);
 vector<string> script_urls(string_view html);   // SoundCloud's own scripts only, in page order
 
 struct SoundcloudTrack {
+    string id;
+    bool has_original = false;   // the artist lets signed-in listeners download the uploaded file
     Tags tags;
     double seconds = 0;
     int kbps = 0;             // of the stream picked below; SoundCloud calls it aac_160k and so on

@@ -27,6 +27,7 @@ The libraries it builds:
 | `ffmpeg[avcodec, avformat]` | Decodes M4A: the MP4 container, AAC and ALAC. Built without FFmpeg's GPL and non-free parts. |
 | `cli11` | Command-line parsing. Header-only, compiled into the executable. |
 | `nlohmann-json` | Reads SoundCloud's replies. Header-only, compiled into the engine. |
+| `curl[ssl]` | Downloads from SoundCloud. Brings in zlib, and OpenSSL on macOS and Linux; Windows uses its own TLS. |
 | `catch2` | The test framework (tests only). |
 
 macOS builds also use the custom *triplets* in [`../triplets/`](../triplets/README.md), which set the minimum macOS version.

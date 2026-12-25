@@ -18,7 +18,7 @@ The `beatdown` executable's `main()`, and nothing else. It turns command-line ar
 3. **Building `Options`.**
    - A path that starts with `~/` is expanded to the home directory (`HOME`, or `USERPROFILE` on Windows). The shell doesn't expand `~` inside quotes, and the README's own examples quote their paths.
    - Paths are built from UTF-8 with `path_from_utf8`, so they survive on Windows.
-4. **Running.** It installs the Ctrl-C handler, creates a `ConsoleReporter` writing to standard output, and calls `beatdown::run`. If the source is a link, `convert_link()` checks it, finds yt-dlp, makes the temporary folder and calls `beatdown::run_link` instead.
+4. **Running.** It installs the Ctrl-C handler, creates a `ConsoleReporter` writing to standard output, and calls `beatdown::run`. If the source is a link, `convert_link()` checks it, picks the fetcher (beatdown's own for SoundCloud, yt-dlp for YouTube or when `--use-yt-dlp`, `--yt-dlp` or `--cookies-from-browser` is given), makes the temporary folder and calls `beatdown::run_link` instead.
 
 **Exit codes:**
 

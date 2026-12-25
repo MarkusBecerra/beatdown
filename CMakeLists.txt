@@ -21,6 +21,7 @@ find_package(SndFile CONFIG REQUIRED)
 find_package(mp3lame CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
 find_package(FFMPEG REQUIRED)   # vcpkg's FindFFMPEG: FFMPEG_INCLUDE_DIRS / _LIBRARY_DIRS / _LIBRARIES
+find_package(CURL REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
@@ -48,10 +49,11 @@ add_library(beatdown_core STATIC
   src/core/ytdlp_fetcher.cpp
   src/core/soundcloud_parse.cpp
   src/core/soundcloud.cpp
+  src/core/curl_client.cpp
 )
 target_include_directories(beatdown_core PUBLIC src)
 target_link_libraries(beatdown_core PUBLIC SndFile::sndfile mp3lame::mp3lame Threads::Threads)
-target_link_libraries(beatdown_core PRIVATE nlohmann_json::nlohmann_json)   # soundcloud_parse.cpp only
+target_link_libraries(beatdown_core PRIVATE nlohmann_json::nlohmann_json CURL::libcurl)   # soundcloud_parse.cpp, curl_client.cpp
 # FFmpeg decodes M4A (m4a_decoder.cpp only); no public header includes it.
 target_include_directories(beatdown_core PRIVATE ${FFMPEG_INCLUDE_DIRS})
 target_link_directories(beatdown_core PUBLIC ${FFMPEG_LIBRARY_DIRS})
@@ -84,6 +86,7 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_unicode.cpp
     tests/test_platform.cpp
     tests/fixtures.cpp
+    tests/http_server.cpp
     tests/test_decoder.cpp
     tests/test_m4a_decoder.cpp
     tests/test_id3v2.cpp
@@ -104,6 +107,7 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_ytdlp_fetcher.cpp
     tests/test_soundcloud_parse.cpp
     tests/test_soundcloud.cpp
+    tests/test_curl_client.cpp
   )
   target_link_libraries(beatdown_tests PRIVATE beatdown_core Catch2::Catch2WithMain ${FFMPEG_LIBRARIES})
   # The M4A fixtures are encoded with FFmpeg's own AAC/ALAC encoders and MP4 muxer.

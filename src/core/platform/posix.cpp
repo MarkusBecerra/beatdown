@@ -42,6 +42,17 @@ optional<FileId> file_id(const fs::path& path) {
     return FileId{static_cast<uint64_t>(file_stat.st_dev), static_cast<uint64_t>(file_stat.st_ino)};
 }
 
+optional<string> ca_file() {
+#ifndef __APPLE__
+    if (const char* chosen = getenv("SSL_CERT_FILE"); chosen && *chosen) return chosen;
+    for (const char* file : {"/etc/ssl/certs/ca-certificates.crt",                  // Debian, Ubuntu, Arch, Alpine
+                             "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",   // Fedora, RHEL
+                             "/etc/ssl/ca-bundle.pem"})                             // openSUSE
+        if (access(file, R_OK) == 0) return file;
+#endif
+    return nullopt;
+}
+
 optional<fs::path> find_program(string_view name) {
     const char* path_variable = getenv("PATH");
     if (!path_variable) return nullopt;

@@ -21,6 +21,10 @@ struct FileId {
 // nullopt if `path` doesn't exist or its identity can't be queried.
 optional<FileId> file_id(const fs::path& path);
 
+// The file Linux keeps its trusted web certificates in, which differs between distributions, or the
+// one SSL_CERT_FILE names. nullopt on macOS and Windows, whose own stores need no file.
+optional<string> ca_file();
+
 // The full path of program `name` ("yt-dlp", without ".exe") from the PATH variable, or nullopt.
 // Relative PATH entries are ignored and the current folder is never searched, so a file planted in
 // a downloads folder can't be picked up. On Windows only .exe files count: .bat and .cmd files run
