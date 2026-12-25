@@ -123,6 +123,16 @@ TEST_CASE("LameEncoder writes ID3v2 tags including non-ASCII text") {
     REQUIRE(info.tags.comment == "unreleased");
 }
 
+TEST_CASE("LameEncoder writes only the year of a full date") {
+    TempDir temp_dir;
+    auto source = make_audio(temp_dir.path / "a.wav", {.seconds = 0.2});
+    for (auto [date, written] : {std::pair("2011-07-15T11:39:17", "2011"), {"2024-01-31", "2024"}, {"20240131", "2024"}, {"summer", "summer"}}) {
+        CAPTURE(date);
+        Tags tags; tags.date = date;
+        REQUIRE(encode_and_parse(source, temp_dir.path / "a.mp3", {}, tags).tags.date == written);
+    }
+}
+
 // Our own tag reader is lenient, so it can't tell whether other programs can read a tag. FFmpeg is
 // strict about UTF-16: it drops a comment whose description has no byte-order mark.
 TEST_CASE("LameEncoder writes a comment that FFmpeg can read") {
