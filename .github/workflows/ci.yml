@@ -1,8 +1,17 @@
 name: CI
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A PR's commits are built once, by the pull_request event, and a newer commit
+# cancels the PR's older run that is still going. A push to main, or a run
+# started by hand, gets a group of its own (the run id), so it is never
+# cancelled or held back.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:

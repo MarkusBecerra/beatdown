@@ -86,7 +86,7 @@ One check is worth doing yourself the first time. MP3 decoders don't quite agree
 
 ## Working on the code
 
-Start with [ARCHITECTURE.md](ARCHITECTURE.md), which maps out the repository and follows a conversion from start to finish. CI builds beatdown and runs the test suite on macOS, Windows and Linux for every push.
+Start with [ARCHITECTURE.md](ARCHITECTURE.md), which maps out the repository and follows a conversion from start to finish. CI builds beatdown and runs the test suite on macOS, Windows and Linux for every pull request and every push to `main`.
 
 ## Licence
 

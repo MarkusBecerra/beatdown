@@ -1,6 +1,6 @@
 # `tests/`: the test suite
 
-The automated tests for everything in [`../src/`](../src/README.md), written with [Catch2 v3](https://github.com/catchorg/Catch2) and built into one executable, `beatdown_tests`. CI runs the whole suite on macOS, Windows and Linux for every push.
+The automated tests for everything in [`../src/`](../src/README.md), written with [Catch2 v3](https://github.com/catchorg/Catch2) and built into one executable, `beatdown_tests`. CI runs the whole suite on macOS, Windows and Linux for every pull request and every push to `main`.
 
 ## Running them
 

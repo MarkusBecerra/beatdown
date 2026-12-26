@@ -44,4 +44,4 @@ The test suite uses Catch2 and runs through CTest:
 ctest --preset default
 ```
 
-CI (`.github/workflows/ci.yml`) builds and runs the suite on Ubuntu, macOS and Windows for every push and pull request.
+CI (`.github/workflows/ci.yml`) builds and runs the suite on Ubuntu, macOS and Windows for every pull request and every push to `main`.

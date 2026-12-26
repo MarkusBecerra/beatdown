@@ -1,12 +1,12 @@
 # `.github/workflows/`: CI and releases
 
-Two GitHub Actions workflows. One builds and tests every push on Linux (x86_64 and arm64), macOS and Windows. The other turns a version tag into downloadable release binaries.
+Two GitHub Actions workflows. One builds and tests every pull request, and every push to `main`, on Linux (x86_64 and arm64), macOS and Windows. The other turns a version tag into downloadable release binaries.
 
 Both build exactly the way a developer does locally (`cmake --preset …`, then `cmake --build --preset …`), through the vcpkg submodule in [`external/`](../../external/README.md). There is no separate CI-only build recipe.
 
-## `ci.yml`: build and test on every push
+## `ci.yml`: build and test pull requests and `main`
 
-**When:** on a push to any branch, and on pull requests. A branch with an open PR is therefore built twice per push, once for each event. The project's rulings log lists this as a known, deferred inefficiency.
+**When:** on each pull request commit, and on each push to `main`, such as a merge. A push to a branch with no open PR doesn't run CI, so open a PR (a draft is fine) to have a branch checked, or start a run by hand from the Actions tab. A PR's newer commit cancels its older run if that run is still going, which spares runners, above all the scarce macOS ones. Runs on `main`, and runs started by hand, are never cancelled.
 
 **What:** a `build` job, run as a matrix on `ubuntu-22.04`, `ubuntu-22.04-arm`, `macos-latest` (Apple Silicon) and `windows-latest`. Each leg:
 
@@ -36,6 +36,7 @@ The sanitizer jobs build their dependencies with Clang, so they keep their own v
 - vcpkg writes each finished package as a zip into `.vcpkg-cache/`, the directory named by `VCPKG_DEFAULT_BINARY_CACHE`. `actions/cache` saves and restores that directory.
 - The cache key is the OS and CPU architecture plus a hash of `vcpkg.json`. `vcpkg.json` also pins the vcpkg baseline, so any change of dependencies or versions produces a new key.
 - If the exact key misses, the `restore-keys` prefix restores the newest older cache anyway. vcpkg then reuses every package whose inputs didn't change and rebuilds only the rest.
+- The cache is saved only when a job finishes. A PR run cancelled by a newer commit saves nothing, so on a PR that changes `vcpkg.json`, quick successive commits each rebuild the changed dependencies until one run gets through.
 
 ## `release.yml`: from a tag to a GitHub release
 
@@ -64,7 +65,7 @@ flowchart LR
 
 **Publishing a release:**
 
-1. Push the tag, for example `git tag v0.2.0 && git push origin v0.2.0`, and wait for the workflow.
+1. Tag a commit that is on `main`, so CI has already passed for it, and push the tag, for example `git tag v0.2.0 && git push origin v0.2.0`, and wait for the workflow.
 2. Open the draft on the Releases page, try the archives, and press Publish.
 3. Copy the release's `beatdown.rb` to `Formula/beatdown.rb` in the [homebrew-tap](https://github.com/MarkusBecerra/homebrew-tap) repository. Do this after publishing, because a draft's files can't be downloaded.
 
