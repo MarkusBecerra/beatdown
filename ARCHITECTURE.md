@@ -48,7 +48,7 @@ The detailed versions of this picture, with every decision point and failure pat
 | `triplets/` | macOS build targets for vcpkg (macOS 11 and later). | [`triplets/README.md`](triplets/README.md) |
 | `cmake/` | `ThirdPartyLicenses.cmake`: which bundled libraries' licences go into a release archive. | |
 | `packaging/` | The template for `THIRD-PARTY-NOTICES.txt`, shipped next to the release binary, and `homebrew/`, which writes the Homebrew formula for a release. | |
-| `.github/workflows/` | CI on three OSes for every push; release binaries for every `v*` tag. | [`.github/workflows/README.md`](.github/workflows/README.md) |
+| `.github/workflows/` | CI on three OSes for every pull request and every push to `main`; release binaries for every `v*` tag. | [`.github/workflows/README.md`](.github/workflows/README.md) |
 | `.github/actions/` | An in-repo action that sets up the MSVC compiler in Windows jobs. | [`.github/actions/README.md`](.github/actions/README.md) |
 | `CMakeLists.txt` | The build definition (below). | |
 | `CMakePresets.json` | Named build configurations (below). | |
@@ -114,7 +114,7 @@ The detailed versions of this picture, with every decision point and failure pat
 ## Testing and CI
 
 - **Tests:** `ctest --preset default` runs the whole suite. Tests use real libraries on generated audio. [`tests/README.md`](tests/README.md) maps each test file to what it covers.
-- **CI:** every push is built and tested on macOS, Windows and Linux. On Linux it also runs the tests under AddressSanitizer, UBSan and ThreadSanitizer, and runs clang-tidy over `src/`.
+- **CI:** every pull request, and every push to `main`, is built and tested on macOS, Windows and Linux. On Linux it also runs the tests under AddressSanitizer, UBSan and ThreadSanitizer, and runs clang-tidy over `src/`.
 - **Releases:** pushing a `v*` tag builds the three release archives and creates a draft GitHub release to check and publish. See [`.github/workflows/README.md`](.github/workflows/README.md).
 
 ## Where decisions are written down
