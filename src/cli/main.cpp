@@ -162,7 +162,10 @@ int main(int argc, char** argv) try {
     beatdown::platform::install_interrupt_handler(g_cancel);
     beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
     if (set_destination_opt->count() > 0) return set_destination(new_default, reporter);
-    // count(), not empty(): "$UNSET" on the command line is a mistake, not a request for the default.
+    // "$UNSET" on the command line is a mistake, not a request for the default. It has to stop here:
+    // on macOS, fs::absolute("") is the current folder, so beatdown would read or write there.
+    for (const CLI::Option* option : {source_opt, destination_opt})
+        if (option->count() > 0 && option->as<string>().empty()) { reporter.error("the " + option->get_name() + " is empty"); return 2; }
     if (destination_opt->count() > 0) {
         options.destination = expand_tilde(destination);
     } else {

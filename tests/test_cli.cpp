@@ -244,7 +244,9 @@ TEST_CASE("cli: --set-destination is used when no destination is given") {
     }
     SECTION("an empty destination, as from an unset shell variable, is not replaced by the default") {
         make_audio(temp_dir.path / "src/b.wav", {.seconds = 0.2});
-        REQUIRE(run_cli({source, ""}, temp_dir.path / "3.log").code == 2);
+        auto result = run_cli({source, ""}, temp_dir.path / "3.log");
+        REQUIRE(result.code == 2);
+        REQUIRE_THAT(result.output, ContainsSubstring("the destination is empty"));
         REQUIRE_FALSE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
     }
     SECTION("a folder that can't be used is refused and the saved one stays") {
@@ -257,6 +259,13 @@ TEST_CASE("cli: --set-destination is used when no destination is given") {
         REQUIRE(run_cli({source}, temp_dir.path / "5.log").code == 0);
         REQUIRE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
     }
+}
+
+TEST_CASE("cli: an empty source is refused, not taken as the current folder") {
+    TempDir temp_dir;
+    auto result = run_cli({"", (temp_dir.path / "out").string()}, temp_dir.path / "1.log");
+    REQUIRE(result.code == 2);
+    REQUIRE_THAT(result.output, ContainsSubstring("the source is empty"));
 }
 
 TEST_CASE("cli: no destination and none saved exits 2 and says how to save one") {
