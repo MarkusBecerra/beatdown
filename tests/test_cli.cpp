@@ -253,6 +253,7 @@ TEST_CASE("cli: --set-destination is used when no destination is given") {
         REQUIRE(refused.code == 2);
         REQUIRE_THAT(refused.output, ContainsSubstring("does not exist"));
         REQUIRE(run_cli({"--set-destination", ""}, temp_dir.path / "4.log").code == 2);
+        REQUIRE(run_cli({"--set-destination", temp_dir.path.string(), "--dry-run"}, temp_dir.path / "6.log").code == 2);
         REQUIRE(run_cli({source}, temp_dir.path / "5.log").code == 0);
         REQUIRE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
     }

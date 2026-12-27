@@ -47,7 +47,7 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 | `test_link.cpp` | Which links are accepted, and file names made from titles. |
 | `test_ytdlp_fetcher.cpp` | How yt-dlp is called and its answers read, using `fake_yt_dlp.cpp`, a stand-in program that needs no network. |
 | `test_converter.cpp` | One file through `convert_one()`: the temp-file name and cleanup, cancellation, creating sub-folders, overwriting, tag resolution and Windows-1252 tag repair, refusing MP3 sources, very short sources, and M4A (AAC→MP3 with tags, ALAC→FLAC bit-exact, AAC→FLAC, truncated and unsupported M4A). |
-| `test_settings.cpp` | The saved destination: reading it back, non-ASCII paths, a settings folder that can't be created. |
+| `test_settings.cpp` | The saved destination: reading it back, non-ASCII paths, a failed save keeping the old one, and a file that can't be read. |
 | `test_scanner.cpp` | `scan()`: which files count as audio, mirrored sub-folders, `--no-recursive`, ignored files, skip-existing, single-file sources, and every collision rule (same output, case-only differences, output onto a source, symlinked destination, destination inside the source). |
 | `test_decoder.cpp` | The libsndfile decoder: WAV/AIFF/FLAC at various bit depths and rates, non-ASCII paths, corrupt files, tags (including Windows-1252 repair), integer reads and rewinding. |
 | `test_m4a_decoder.cpp` | The FFmpeg decoder: recognising MP4 by content, bit-exact ALAC (16/24-bit, 6-channel), AAC level, exact length and sample alignment at several rates, tags, file layouts and names, refusing other codecs, damaged and truncated files (cut mid-packet and between packets), a packet that decodes to the wrong length, and rewinding. |

@@ -105,7 +105,6 @@ int main(int argc, char** argv) try {
     auto* source_opt = app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link");
     auto* destination_opt = app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing (default: the one saved with --set-destination)");
     auto* set_destination_opt = app.add_option("--set-destination", new_default, "Save a folder to use whenever no destination is given, then exit");
-    set_destination_opt->excludes(source_opt);
     app.add_option("--format", format, "Output format: mp3 (320 kbps CBR), flac (lossless) or, for links only, m4a (the site's own AAC, not re-encoded)")
         ->check(CLI::IsMember({"mp3", "flac", "m4a"}))->default_str("mp3");
     // Task 18 fix round 2: restricted to the settings the content verifier can certify soundly.
@@ -141,6 +140,10 @@ int main(int argc, char** argv) try {
 
     try {
         app.parse(argc, argv);
+        // It goes alone: any other option would be ignored, and --dry-run would be a false promise.
+        if (set_destination_opt->count() > 0)
+            for (const CLI::Option* option : app.get_options())
+                if (option != set_destination_opt && option->count() > 0) throw CLI::ExcludesError("--set-destination", option->get_name());
         // Not ->required(), because --set-destination goes without a source.
         if (source_opt->count() == 0 && set_destination_opt->count() == 0) throw CLI::RequiredError("source");
     } catch (const CLI::CallForHelp& help) {
@@ -162,13 +165,16 @@ int main(int argc, char** argv) try {
     // count(), not empty(): "$UNSET" on the command line is a mistake, not a request for the default.
     if (destination_opt->count() > 0) {
         options.destination = expand_tilde(destination);
-    } else if (optional<fs::path> saved = beatdown::saved_destination()) {
+    } else {
+        string error;
+        optional<fs::path> saved = beatdown::saved_destination(error);
+        if (!saved) {
+            reporter.error(!error.empty() ? error : "no destination folder given. Add one after the source, or save one for every run:\n"
+                                                    "beatdown --set-destination FOLDER");
+            return 2;
+        }
         options.destination = *saved;
         if (!options.quiet) reporter.notice("Saving to " + beatdown::path_to_utf8(*saved));
-    } else {
-        reporter.error("no destination folder given. Add one after the source, or save one for every run:\n"
-                       "beatdown --set-destination FOLDER");
-        return 2;
     }
     if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
     if (options.encode.format == beatdown::Format::M4a) {

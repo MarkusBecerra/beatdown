@@ -8,7 +8,7 @@ The `beatdown` executable's `main()`, and nothing else. It turns command-line ar
 
 1. **Console setup.** On Windows, the console is switched to UTF-8 so non-ASCII filenames print correctly. This does nothing on macOS and Linux.
 2. **Argument parsing** with [CLI11](https://github.com/CLIUtils/CLI11). On Windows, `ensure_utf8` first re-reads the arguments as UTF-16 and converts them, since the normal `argv` would already have mangled non-ASCII paths. The options and their rules:
-   - `source` is required, except with `--set-destination`, which goes without one.
+   - `source` is required, except with `--set-destination`, which goes alone: any other argument with it is an error.
    - `destination` may be left out if `--set-destination` has saved one. An empty `destination` counts as given, so an unset shell variable is an error and not a request for the saved folder.
    - `--format` must be `mp3`, `flac` or `m4a`. `m4a` is refused unless the source is a link.
    - `--bitrate` must be one of 128, 160, 192, 224, 256 or 320.
