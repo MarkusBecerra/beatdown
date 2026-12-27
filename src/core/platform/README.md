@@ -6,7 +6,7 @@ CMake compiles exactly one implementation file: `win.cpp` on Windows and `posix.
 
 ## `platform.hpp`: the interface
 
-Seven functions and one struct, all in `namespace beatdown::platform`:
+Nine functions and one struct, all in `namespace beatdown::platform`:
 
 | Function | What it's for |
 |---|---|
@@ -15,6 +15,7 @@ Seven functions and one struct, all in `namespace beatdown::platform`:
 | `sf_open_path(path, mode, info)` | Opens a file with libsndfile given a `std::filesystem::path`, whatever characters the name contains. |
 | `file_id(path)` | Returns a file's identity (a `FileId`), or nothing if it can't be read. |
 | `ca_file()` | The file Linux keeps its trusted web certificates in. Nothing on macOS and Windows, where libcurl uses the system's own store. |
+| `config_folder()` | The folder where programs keep this user's settings: `%APPDATA%` on Windows, `$XDG_CONFIG_HOME` or `~/.config` elsewhere. |
 | `find_program(name)` | Finds a program on `PATH`, never in the current folder. |
 | `yt_dlp_install_command()` | The command that installs or updates yt-dlp and Deno on this system, for messages. |
 | `run_program(...)` | Runs a program without a shell, with its output going to files, and stops it on Ctrl-C. On Windows it runs in a job object, so whatever it started stops too. |

@@ -26,13 +26,20 @@ The first configure builds every dependency from source, FFmpeg included, so it 
 ## Usage
 
 ```
-beatdown <source> <destination> [options]
+beatdown <source> [destination] [options]
 ```
 
 The simplest run converts a folder to 320 kbps MP3s:
 
 ```
 beatdown ~/Downloads/"Patreon Sept Drop" "/Volumes/USB/Patreon Sept Drop"
+```
+
+If everything goes to the same place, save that folder once and leave it out from then on:
+
+```
+beatdown --set-destination ~/Music/Converted
+beatdown ~/Downloads/"Patreon Sept Drop"
 ```
 
 Run it again later and it only converts what's new, so it's fine to point it at a folder that keeps growing. Add `--dry-run` to see the plan without writing anything, or `--format flac` for lossless output.

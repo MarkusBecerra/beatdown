@@ -45,10 +45,20 @@ optional<FileId> file_id(const fs::path& path) {
 
 optional<string> ca_file() { return nullopt; }
 
+static std::wstring environment_variable(const wchar_t* name) {
+    std::wstring value(32767, L'\0');   // the longest an environment variable can be
+    value.resize(GetEnvironmentVariableW(name, value.data(), static_cast<DWORD>(value.size())));
+    return value;
+}
+
+optional<fs::path> config_folder() {
+    std::wstring folder = environment_variable(L"APPDATA");
+    if (folder.empty()) return nullopt;
+    return folder;
+}
+
 optional<fs::path> find_program(string_view name) {
-    std::wstring path_variable(32767, L'\0');   // the longest an environment variable can be
-    path_variable.resize(GetEnvironmentVariableW(L"PATH", path_variable.data(), static_cast<DWORD>(path_variable.size())));
-    std::wistringstream entries(path_variable);
+    std::wistringstream entries(environment_variable(L"PATH"));
     for (std::wstring entry; std::getline(entries, entry, L';');) {
         std::erase(entry, L'"');   // entries may be quoted
         fs::path folder(entry);

@@ -54,6 +54,13 @@ optional<string> ca_file() {
     return nullopt;
 }
 
+optional<fs::path> config_folder() {
+    // XDG says to ignore a relative path.
+    if (const char* config = getenv("XDG_CONFIG_HOME"); config && *config == '/') return config;   // NOLINT(concurrency-mt-unsafe): see ca_file()
+    if (const char* home = getenv("HOME"); home && *home) return fs::path(home) / ".config";       // NOLINT(concurrency-mt-unsafe): see ca_file()
+    return nullopt;
+}
+
 optional<fs::path> find_program(string_view name) {
     const char* path_variable = getenv("PATH");   // NOLINT(concurrency-mt-unsafe): see ca_file()
     if (!path_variable) return nullopt;

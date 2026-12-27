@@ -5,12 +5,16 @@ This is the long version of the README's Usage section: every option, how beatdo
 ## Options
 
 ```
-beatdown <source> <destination> [options]
+beatdown <source> [destination] [options]
+beatdown --set-destination <folder>
 
   <source>          folder (or single file) of WAV / AIFF / FLAC / M4A files,
                     or a YouTube or SoundCloud link
   <destination>     folder to write into; its last component is created if missing
+                    (default: the one saved with --set-destination)
 
+  --set-destination FOLDER
+                    save a folder to use whenever no destination is given, then exit
   --format mp3|flac|m4a
                     output format (default: mp3, 320 kbps CBR; flac is lossless;
                     m4a is for links only and keeps the site's own AAC audio)
@@ -43,7 +47,7 @@ The bitrate and VBR ranges are narrower than LAME allows on purpose. Nobody play
 |---|---|
 | 0 | Everything was converted or skipped. |
 | 1 | At least one file failed, a link couldn't be downloaded, or there wasn't enough free space (this includes a `--dry-run` that shows the space would run out). |
-| 2 | Bad arguments, an unsupported link, yt-dlp isn't installed, or the destination's parent folder doesn't exist. |
+| 2 | Bad arguments, no destination given or saved, an unsupported link, yt-dlp isn't installed, or the destination's parent folder doesn't exist. |
 | 130 | Interrupted with Ctrl-C. |
 
 However quiet the run, the summary at the end lists every failed file and the reason, so you don't have to scroll back through a long batch to find the few that went wrong.
@@ -53,6 +57,12 @@ However quiet the run, the summary at the end lists every failed file and the re
 ### Existing files are skipped
 
 If an output already exists, its source is skipped and reported. That makes re-running on a folder you've already converted cheap: only new files get encoded. `--overwrite` forces everything to be re-encoded. If rekordbox has already analysed a track you overwrite, re-analyse it (or remove and re-add it), since rekordbox can keep the old analysis.
+
+### The destination can be saved
+
+`beatdown --set-destination ~/Music/Converted` saves a folder, and `beatdown <source>` then writes there and says so. A destination on the command line still wins. Everything goes straight into the saved folder, just as if you had typed it, so two batches with a `Track 01.wav` each would share one `Track 01.mp3`, and the second is skipped.
+
+To change the folder, run `--set-destination` again. To forget it, delete the file it's kept in: `~/.config/beatdown/destination` on macOS and Linux (or under `$XDG_CONFIG_HOME`), `%APPDATA%\beatdown\destination` on Windows.
 
 ### It only creates the last folder of the destination
 
