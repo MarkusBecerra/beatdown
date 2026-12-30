@@ -210,3 +210,70 @@ TEST_CASE("cli: a link without yt-dlp, or to an unsupported page, exits 2") {
     REQUIRE_THAT(other_site.output, ContainsSubstring("only YouTube and SoundCloud"));
     REQUIRE_FALSE(fs::exists(out));
 }
+
+TEST_CASE("cli: --set-destination is used when no destination is given") {
+    TempDir temp_dir;
+    ScopedEnv config("XDG_CONFIG_HOME", temp_dir.path / "config");
+    ScopedEnv app_data("APPDATA", temp_dir.path / "config");
+    make_audio(temp_dir.path / "src/a.wav", {.seconds = 0.2});
+    const string source = (temp_dir.path / "src").string();
+    fs::create_directories(temp_dir.path / "work");
+
+    // Relative, so it has to be saved as the folder it means now, not wherever beatdown runs next.
+    const fs::path previous_folder = fs::current_path();
+    fs::current_path(temp_dir.path / "work");
+    auto saved = run_cli({"--set-destination", "Default"}, temp_dir.path / "1.log");
+    fs::current_path(previous_folder);
+    INFO(saved.output);
+    REQUIRE(saved.code == 0);
+    REQUIRE_FALSE(fs::exists(temp_dir.path / "work/Default"));
+
+    auto converted = run_cli({source}, temp_dir.path / "2.log");
+    INFO(converted.output);
+    REQUIRE(converted.code == 0);
+    REQUIRE(fs::exists(temp_dir.path / "work/Default/a.mp3"));
+    REQUIRE_THAT(converted.output, ContainsSubstring("Saving to "));
+
+    SECTION("a destination on the command line wins") {
+        make_audio(temp_dir.path / "src/b.wav", {.seconds = 0.2});
+        auto result = run_cli({source, (temp_dir.path / "other").string()}, temp_dir.path / "3.log");
+        REQUIRE(result.code == 0);
+        REQUIRE(fs::exists(temp_dir.path / "other/b.mp3"));
+        REQUIRE_FALSE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
+        REQUIRE_THAT(result.output, !ContainsSubstring("Saving to "));
+    }
+    SECTION("an empty destination, as from an unset shell variable, is not replaced by the default") {
+        make_audio(temp_dir.path / "src/b.wav", {.seconds = 0.2});
+        auto result = run_cli({source, ""}, temp_dir.path / "3.log");
+        REQUIRE(result.code == 2);
+        REQUIRE_THAT(result.output, ContainsSubstring("the destination is empty"));
+        REQUIRE_FALSE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
+    }
+    SECTION("a folder that can't be used is refused and the saved one stays") {
+        make_audio(temp_dir.path / "src/b.wav", {.seconds = 0.2});
+        auto refused = run_cli({"--set-destination", (temp_dir.path / "Volumes/USB/Music").string()}, temp_dir.path / "3.log");
+        REQUIRE(refused.code == 2);
+        REQUIRE_THAT(refused.output, ContainsSubstring("does not exist"));
+        REQUIRE(run_cli({"--set-destination", ""}, temp_dir.path / "4.log").code == 2);
+        REQUIRE(run_cli({"--set-destination", temp_dir.path.string(), "--dry-run"}, temp_dir.path / "6.log").code == 2);
+        REQUIRE(run_cli({source}, temp_dir.path / "5.log").code == 0);
+        REQUIRE(fs::exists(temp_dir.path / "work/Default/b.mp3"));
+    }
+}
+
+TEST_CASE("cli: an empty source is refused, not taken as the current folder") {
+    TempDir temp_dir;
+    auto result = run_cli({"", (temp_dir.path / "out").string()}, temp_dir.path / "1.log");
+    REQUIRE(result.code == 2);
+    REQUIRE_THAT(result.output, ContainsSubstring("the source is empty"));
+}
+
+TEST_CASE("cli: no destination and none saved exits 2 and says how to save one") {
+    TempDir temp_dir;
+    ScopedEnv config("XDG_CONFIG_HOME", temp_dir.path / "config");
+    ScopedEnv app_data("APPDATA", temp_dir.path / "config");
+    make_audio(temp_dir.path / "src/a.wav", {.seconds = 0.2});
+    auto result = run_cli({(temp_dir.path / "src").string()}, temp_dir.path / "1.log");
+    REQUIRE(result.code == 2);
+    REQUIRE_THAT(result.output, ContainsSubstring("--set-destination"));
+}

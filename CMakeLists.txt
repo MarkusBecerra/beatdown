@@ -54,6 +54,7 @@ add_library(beatdown_core STATIC
   src/core/verifier.cpp
   src/core/content_check.cpp
   src/core/space.cpp
+  src/core/settings.cpp
   src/core/scheduler.cpp
   src/core/converter.cpp
   src/core/report.cpp
@@ -112,6 +113,7 @@ if(BEATDOWN_BUILD_TESTS)
     tests/test_verifier.cpp
     tests/test_content_check.cpp
     tests/test_space.cpp
+    tests/test_settings.cpp
     tests/test_scheduler.cpp
     tests/test_converter.cpp
     tests/test_report.cpp

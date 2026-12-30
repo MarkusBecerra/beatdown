@@ -41,12 +41,13 @@ CMake registers every Catch2 `TEST_CASE` as its own ctest test. Keep test names 
 
 | File | Covers |
 |---|---|
-| `test_cli.cpp` | The executable end to end: help and version, bad arguments (exit 2), converting a folder and skipping it on a re-run, M4A alongside WAV to both formats, a corrupt file failing alone (exit 1), dry runs, the missing-parent destination rule. |
+| `test_cli.cpp` | The executable end to end: help and version, bad arguments (exit 2), converting a folder and skipping it on a re-run, M4A alongside WAV to both formats, a corrupt file failing alone (exit 1), dry runs, the missing-parent destination rule, saving a default destination. |
 | `test_runner.cpp` | Whole batches through `run()`: the counts and exit codes, the destination rule, relative paths, dry runs, the free-space refusal, stopping after a disk-full error or Ctrl-C, same-output collisions, never overwriting a source under a differently spelled name, exceptions staying contained to one file, the "very loud master" count, and a 12-file batch giving identical results at `--jobs 1` and `--jobs 8`. |
 | `test_link_runner.cpp` | `run_link()` with a fake `Fetcher`: the warning, tags, skipping, dry runs, incomplete downloads, failures, Ctrl-C and cleanup. |
 | `test_link.cpp` | Which links are accepted, and file names made from titles. |
 | `test_ytdlp_fetcher.cpp` | How yt-dlp is called and its answers read, using `fake_yt_dlp.cpp`, a stand-in program that needs no network. |
 | `test_converter.cpp` | One file through `convert_one()`: the temp-file name and cleanup, cancellation, creating sub-folders, overwriting, tag resolution and Windows-1252 tag repair, refusing MP3 sources, very short sources, and M4A (AAC→MP3 with tags, ALAC→FLAC bit-exact, AAC→FLAC, truncated and unsupported M4A). |
+| `test_settings.cpp` | The saved destination: reading it back, non-ASCII paths, a failed save keeping the old one, and a file that can't be read. |
 | `test_scanner.cpp` | `scan()`: which files count as audio, mirrored sub-folders, `--no-recursive`, ignored files, skip-existing, single-file sources, and every collision rule (same output, case-only differences, output onto a source, symlinked destination, destination inside the source). |
 | `test_decoder.cpp` | The libsndfile decoder: WAV/AIFF/FLAC at various bit depths and rates, non-ASCII paths, corrupt files, tags (including Windows-1252 repair), integer reads and rewinding. |
 | `test_m4a_decoder.cpp` | The FFmpeg decoder: recognising MP4 by content, bit-exact ALAC (16/24-bit, 6-channel), AAC level, exact length and sample alignment at several rates, tags, file layouts and names, refusing other codecs, damaged and truncated files (cut mid-packet and between packets), a packet that decodes to the wrong length, and rewinding. |

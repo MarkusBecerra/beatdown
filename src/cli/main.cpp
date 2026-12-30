@@ -5,6 +5,7 @@
 #include "core/platform/platform.hpp"
 #include "core/report.hpp"
 #include "core/runner.hpp"
+#include "core/settings.hpp"
 #include "core/soundcloud.hpp"
 #include "core/unicode.hpp"
 #include "core/version.hpp"
@@ -72,6 +73,20 @@ static int convert_link(const beatdown::Options& options, const string& url, boo
     return beatdown::run_link(options, url, *site, *fetcher, *scratch, reporter, g_cancel);
 }
 
+// --set-destination: the folder has to pass the same check as one on the command line, so a typo
+// shows now rather than at the next conversion.
+static int set_destination(const string& folder, beatdown::Reporter& reporter) {
+    if (folder.empty()) { reporter.error("--set-destination needs a folder"); return 2; }
+    beatdown::Options options;
+    std::error_code fs_error;
+    options.destination = fs::absolute(expand_tilde(folder), fs_error);
+    if (!beatdown::validate_destination(options, reporter)) return 2;
+    string error;
+    if (!beatdown::save_destination(options.destination, error)) { reporter.error(error); return 1; }
+    reporter.notice("From now on, beatdown writes to " + beatdown::path_to_utf8(options.destination) + " unless you give another destination.");
+    return 0;
+}
+
 // A function-try-block: the catch clauses at the bottom cover the whole body, including CLI11's
 // setup calls above the parse, so no exception can reach std::terminate. Past parsing, an
 // exception is a bug rather than a usage error, so the handlers say so and exit 1.
@@ -83,12 +98,13 @@ int main(int argc, char** argv) try {
     app.get_formatter()->column_width(22);
 
     beatdown::Options options;
-    string source, destination, format = "mp3", yt_dlp, cookies_from_browser;
+    string source, destination, new_default, format = "mp3", yt_dlp, cookies_from_browser;
     int vbr = -1;
     bool no_recursive = false, use_yt_dlp = false;
 
-    app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link")->required();
-    app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing")->required();
+    auto* source_opt = app.add_option("source", source, "Folder (or single file) of WAV / AIFF / FLAC / M4A files, or a YouTube or SoundCloud link");
+    auto* destination_opt = app.add_option("destination", destination, "Folder to write outputs into; its last component is created if missing (default: the one saved with --set-destination)");
+    auto* set_destination_opt = app.add_option("--set-destination", new_default, "Save a folder to use whenever no destination is given, then exit");
     app.add_option("--format", format, "Output format: mp3 (320 kbps CBR), flac (lossless) or, for links only, m4a (the site's own AAC, not re-encoded)")
         ->check(CLI::IsMember({"mp3", "flac", "m4a"}))->default_str("mp3");
     // Task 18 fix round 2: restricted to the settings the content verifier can certify soundly.
@@ -124,6 +140,12 @@ int main(int argc, char** argv) try {
 
     try {
         app.parse(argc, argv);
+        // It goes alone: any other option would be ignored, and --dry-run would be a false promise.
+        if (set_destination_opt->count() > 0)
+            for (const CLI::Option* option : app.get_options())
+                if (option != set_destination_opt && option->count() > 0) throw CLI::ExcludesError("--set-destination", option->get_name());
+        // Not ->required(), because --set-destination goes without a source.
+        if (source_opt->count() == 0 && set_destination_opt->count() == 0) throw CLI::RequiredError("source");
     } catch (const CLI::CallForHelp& help) {
         return app.exit(help);
     } catch (const CLI::CallForVersion& version) {
@@ -133,13 +155,30 @@ int main(int argc, char** argv) try {
         return 2;
     }
 
-    options.destination = expand_tilde(destination);
     options.encode.format = format == "flac" ? beatdown::Format::Flac : format == "m4a" ? beatdown::Format::M4a : beatdown::Format::Mp3;
     if (vbr >= 0) options.encode.vbr = vbr;
     options.recursive = !no_recursive;
 
     beatdown::platform::install_interrupt_handler(g_cancel);
     beatdown::ConsoleReporter reporter(cout, options.quiet, options.verbose);
+    if (set_destination_opt->count() > 0) return set_destination(new_default, reporter);
+    // "$UNSET" on the command line is a mistake, not a request for the default. It has to stop here:
+    // on macOS, fs::absolute("") is the current folder, so beatdown would read or write there.
+    for (const CLI::Option* option : {source_opt, destination_opt})
+        if (option->count() > 0 && option->as<string>().empty()) { reporter.error("the " + option->get_name() + " is empty"); return 2; }
+    if (destination_opt->count() > 0) {
+        options.destination = expand_tilde(destination);
+    } else {
+        string error;
+        optional<fs::path> saved = beatdown::saved_destination(error);
+        if (!saved) {
+            reporter.error(!error.empty() ? error : "no destination folder given. Add one after the source, or save one for every run:\n"
+                                                    "beatdown --set-destination FOLDER");
+            return 2;
+        }
+        options.destination = *saved;
+        if (!options.quiet) reporter.notice("Saving to " + beatdown::path_to_utf8(*saved));
+    }
     if (beatdown::is_url(source)) return convert_link(options, source, use_yt_dlp, yt_dlp, cookies_from_browser, reporter);
     if (options.encode.format == beatdown::Format::M4a) {
         reporter.error("--format m4a only works with a YouTube or SoundCloud link; use mp3 or flac for files");

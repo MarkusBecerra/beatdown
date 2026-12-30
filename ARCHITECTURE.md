@@ -30,6 +30,8 @@ flowchart LR
     ren --> rep["report each file,<br/>then a summary and exit code"]
 ```
 
+`DEST` can be left out once `--set-destination` has saved a folder. That folder is the only thing beatdown remembers between runs.
+
 A link takes one extra step at the start. Once its audio is downloaded, it goes through the same pipeline as a file from your disk.
 
 The detailed versions of this picture, with every decision point and failure path, are in [`src/core/README.md`](src/core/README.md).

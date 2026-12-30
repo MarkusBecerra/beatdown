@@ -123,6 +123,7 @@ Each `x.cpp` here is tested by `tests/test_x.cpp`.
   - `effective_jobs()` defaults `--jobs` to the number of hardware threads.
   - `output_extension()` gives `.mp3`, `.flac` or `.m4a`.
   - One field, `space_override_available`, exists only so tests can pretend the disk has a given amount of free space.
+- **`settings.{hpp,cpp}`**: `save_destination()` and `saved_destination()`, the one setting kept between runs. The file holds the path and nothing else.
 - **`scanner.{hpp,cpp}`**: `scan()` turns the source folder (or single file) into a `Plan`: a list of `Job`s to convert and a list skipped with a reason.
   - **Which files count:** audio is recognised by extension (`.wav .wave .aif .aiff .aifc .flac .m4a`, any case). macOS `._` resource-fork files and everything else are counted as "ignored".
   - **Where outputs go:** each output keeps its file's relative sub-folder, name and new extension.

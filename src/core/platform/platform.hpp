@@ -25,6 +25,10 @@ optional<FileId> file_id(const fs::path& path);
 // one SSL_CERT_FILE names. nullopt on macOS and Windows, whose own stores need no file.
 optional<string> ca_file();
 
+// The folder where programs keep this user's settings: %APPDATA% on Windows, otherwise
+// $XDG_CONFIG_HOME or ~/.config. nullopt if the environment doesn't say.
+optional<fs::path> config_folder();
+
 // The full path of program `name` ("yt-dlp", without ".exe") from the PATH variable, or nullopt.
 // Relative PATH entries are ignored and the current folder is never searched, so a file planted in
 // a downloads folder can't be picked up. On Windows only .exe files count: .bat and .cmd files run
